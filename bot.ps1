@@ -8,9 +8,7 @@
     [double]$StopAtr = 1.5,
     [double]$RewardRisk = 2.0,
     [double]$CostPerSide = 0.00055,
-    [double]$Payout = 0.8,
-    [double]$Deposit = 0,
-    [double]$RiskPercent = 1.0
+    [double]$Payout = 0.8
 )
 
 $ErrorActionPreference = 'Stop'
@@ -204,14 +202,83 @@ if ($cloud -or -not $Once) {
 
 $sentF = @{}
 $sentB = @{}
+$openSignals = New-Object System.Collections.ArrayList
+$dayStats = @{ Date = ''; Signals = 0 }
+$closedPath = Join-Path $PSScriptRoot 'trades-closed.csv'
 if ($cloud -and -not $Backtest -and (Test-Path $StatePath)) {
     try {
         $prev = Get-Content $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($p in $prev.Futures.PSObject.Properties) { $sentF[$p.Name] = [long]$p.Value }
         foreach ($p in $prev.Binary.PSObject.Properties) { $sentB[$p.Name] = [long]$p.Value }
+        foreach ($o in @($prev.Open)) { if ($o) { [void]$openSignals.Add($o) } }
+        if ($prev.Day) { $dayStats.Date = [string]$prev.Day.Date; $dayStats.Signals = [int]$prev.Day.Signals; $dayStats.Results = @($prev.Day.Results) }
     }
     catch {
         Write-Host "state.json не прочитан, начинаю с чистого состояния: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
+function Close-OpenSignals {
+    if ($openSignals.Count -eq 0) { return @() }
+    $closed = @()
+    foreach ($o in @($openSignals)) {
+        try {
+            $c = Get-Candles $o.Symbol 'linear' '15' 300
+            $side = if ($o.Side -eq 'LONG') { 1 } else { -1 }
+            $riskUnit = [Math]::Abs([double]$o.Entry - [double]$o.Stop)
+            $takeR = if ($riskUnit -gt 0) { [Math]::Round([Math]::Abs([double]$o.Take - [double]$o.Entry) / $riskUnit, 2) } else { 2 }
+            $result = $null
+            foreach ($k in $c) {
+                if ($k.Time -le [long]$o.Time) { continue }
+                if ($side -eq 1) {
+                    if ($k.Low -le $o.Stop) { $result = @{ Res = 'стоп'; R = -1; Time = $k.Time }; break }
+                    if ($k.High -ge $o.Take) { $result = @{ Res = 'тейк'; R = $takeR; Time = $k.Time }; break }
+                }
+                else {
+                    if ($k.High -ge $o.Stop) { $result = @{ Res = 'стоп'; R = -1; Time = $k.Time }; break }
+                    if ($k.Low -le $o.Take) { $result = @{ Res = 'тейк'; R = $takeR; Time = $k.Time }; break }
+                }
+            }
+            if (-not $result) {
+                if ($c.Length -gt 0 -and [long]$c[-1].Close_Time -gt [long]$o.Time + 90000000) {
+                    $entry = [double]$o.Entry
+                    $pnl = if ($side -eq 1) { ([double]$c[-1].Close - $entry) / ($entry - [double]$o.Stop) } else { ($entry - [double]$c[-1].Close) / ([double]$o.Stop - $entry) }
+                    $result = @{ Res = 'истёк'; R = [Math]::Round($pnl, 2); Time = [long]$c[-1].Close_Time }
+                }
+            }
+            if ($result) {
+                $ts = [DateTimeOffset]::FromUnixTimeMilliseconds($result.Time).ToLocalTime().ToString('dd.MM HH:mm')
+                $closed += [pscustomobject]@{ Time = $ts; Symbol = $o.Symbol; Side = $o.Side; Entry = $o.Entry; Stop = $o.Stop; Take = $o.Take; Result = $result.Res; R = $result.R }
+                [void]$openSignals.Remove($o)
+                $dayStats.Results = @($dayStats.Results) + $result.R
+            }
+        }
+        catch {
+            Write-Host "$($o.Symbol) (трекинг): ошибка - $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
+    if ($closed.Count -gt 0) {
+        $closed | Export-Csv -Path $closedPath -Append -NoTypeInformation -Encoding UTF8
+        foreach ($x in $closed) { Write-Host ("СИГНАЛ {0} {1}: {2} ({3} R)" -f $x.Symbol, $x.Side, $x.Result, $x.R) }
+    }
+    $closed
+}
+
+function Send-DailySummary {
+    $today = [DateTimeOffset]::UtcNow.ToLocalTime().ToString('yyyy-MM-dd')
+    if ($dayStats.Date -ne $today) {
+        if ($dayStats.Date -and $config) {
+            $res = @($dayStats.Results | Where-Object { $null -ne $_ })
+            $wins = @($res | Where-Object { $_ -gt 0 }).Count
+            $loss = @($res | Where-Object { $_ -lt 0 }).Count
+            $sum = 0.0; foreach ($r in $res) { $sum += [double]$r }
+            $text = "Сводка за $($dayStats.Date):`nСигналов: $($dayStats.Signals)`nЗакрыто: $($res.Count) (тейк: $wins, стоп/минус: $loss)`nИтог: $([Math]::Round($sum, 2)) R"
+            Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
+            Write-Host "Сводка за $($dayStats.Date) отправлена: сигналов $($dayStats.Signals), итог $([Math]::Round($sum, 2)) R"
+        }
+        $dayStats.Date = $today
+        $dayStats.Signals = 0
+        $dayStats.Results = @()
     }
 }
 
@@ -265,22 +332,19 @@ function Find-Signals-Futures {
             $take = Format-Price ($c.Close + $side * $risk * $RewardRisk)
             $until = [DateTimeOffset]::FromUnixTimeMilliseconds($c.Time + 1800000).ToLocalTime().ToString('HH:mm')
 
-            $dep = if ($env:DEPOSIT) { [double]$env:DEPOSIT } else { $Deposit }
-            $size = ''
-            if ($dep -gt 0 -and $risk -gt 0) {
-                $riskMoney = $dep * $RiskPercent / 100
-                $qty = $riskMoney / $risk
-                $size = "Объём при депозите $([Math]::Round($dep, 2)) USDT (риск $($RiskPercent)% = $([Math]::Round($riskMoney, 2)) USDT): $([Math]::Round($qty, 8)) $($s -replace 'USDT$', '') (примерно $([Math]::Round($qty * $c.Close, 2)) USDT)`n"
-            }
-
             Write-Host "$time  ФЬЮЧЕРС  $s [$src] >>> $name  вход $(Format-Price $c.Close)  стоп $stop  тейк $take  актуален до $until" -ForegroundColor $color
             try { [Console]::Beep(1000, 400) } catch { }
 
             [pscustomobject]@{ Time = $time; Symbol = $s; Source = $src; Side = $name; Entry = Format-Price $c.Close; Stop = $stop; Take = $take; Until = $until } |
                 Export-Csv -Path (Join-Path $PSScriptRoot 'signals-futures.csv') -Append -NoTypeInformation -Encoding UTF8
 
+            if ($cloud) {
+                [void]$openSignals.Add([pscustomobject]@{ Symbol = $s; Side = $name; Entry = [double]$c.Close; Stop = [double]($c.Close - $side * $risk); Take = [double]($c.Close + $side * $risk * $RewardRisk); Time = [long]$c.Time; Source = $src })
+                $dayStats.Signals = [int]$dayStats.Signals + 1
+            }
+
             if ($config) {
-                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`n${size}Сигнал актуален до $until (закрытие следующей 15-минутной свечи).`nРиск на сделку - не больше 1-2% депозита."
+                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).`nРиск на сделку - не больше 1-2% депозита."
                 Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
             }
         }
@@ -332,8 +396,10 @@ while ($true) {
     if ($useFutures) { Find-Signals-Futures }
     if ($useBinary -and -not $cloud) { Find-Signals-Binary }
     if ($cloud) {
+        Close-OpenSignals | Out-Null
+        Send-DailySummary
         try {
-            [pscustomobject]@{ Futures = $sentF; Binary = $sentB } | ConvertTo-Json -Depth 5 | Set-Content $StatePath -Encoding UTF8
+            [pscustomobject]@{ Futures = $sentF; Binary = $sentB; Open = @($openSignals); Day = $dayStats } | ConvertTo-Json -Depth 8 | Set-Content $StatePath -Encoding UTF8
         }
         catch {
             Write-Host "state.json не сохранён: $($_.Exception.Message)" -ForegroundColor Yellow
