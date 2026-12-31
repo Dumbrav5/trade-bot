@@ -67,7 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Start-Sleep -Seconds 240
+          Start-Sleep -Seconds 200
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
           $body = @{ ref = 'main' } | ConvertTo-Json
           try {
