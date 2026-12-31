@@ -1,14 +1,14 @@
 {
   "Futures": {
-    "POPCATUSDT": 1798696800000,
-    "ONDOUSDT": 1798722000000,
     "HYPEUSDT": 1798724700000,
-    "MAGMAUSDT": 1798722000000,
-    "NEARUSDT": 1798694100000,
     "ZECUSDT": 1798720200000,
+    "MAGMAUSDT": 1798722000000,
     "ENAUSDT": 1798721100000,
-    "ARBUSDT": 1798704000000,
-    "XRPUSDT": 1798704000000
+    "ONDOUSDT": 1798722000000,
+    "XRPUSDT": 1798704000000,
+    "POPCATUSDT": 1798696800000,
+    "NEARUSDT": 1798694100000,
+    "ARBUSDT": 1798704000000
   },
   "Binary": {},
   "Open": [
@@ -40,15 +40,6 @@
       "Source": "Bitget fut"
     },
     {
-      "Symbol": "ONDOUSDT",
-      "Side": "SHORT",
-      "Entry": 0.1428,
-      "Stop": 0.1441970060602267,
-      "Take": 0.14000598787954666,
-      "Time": 1798722000000,
-      "Source": "Bitget fut"
-    },
-    {
       "Symbol": "HYPEUSDT",
       "Side": "LONG",
       "Entry": 71.141,
@@ -61,6 +52,7 @@
   "Day": {
     "Results": [
       -1,
+      2.0,
       2.0
     ],
     "Signals": 0,
