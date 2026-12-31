@@ -1,0 +1,59 @@
+name: Trade bot signals
+
+on:
+  schedule:
+    - cron: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trade-bot
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    env:
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan market and send signals
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --global --add safe.directory (Get-Location).Path
+          $pre = Join-Path $env:RUNNER_TEMP 'state-pre.json'
+          if (Test-Path 'state.json') { Copy-Item 'state.json' $pre }
+          $params = @{
+            Symbols  = 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,INJUSDT,AAVEUSDT,NEARUSDT,ZROUSDT,ZECUSDT,HYPEUSDT,ENAUSDT,SUIUSDT,ADAUSDT,ONDOUSDT,LINKUSDT,LTCUSDT,ARBUSDT,AVAXUSDT,MAGMAUSDT,PENGUUSDT,WIFUSDT,VIRTUALUSDT,POPCATUSDT'
+            Mode     = 'Both'
+            Exchange = 'Auto'
+            Once     = $true
+          }
+          & ./bot.ps1 @params
+          if (-not (Test-Path 'state.json')) {
+            Write-Host 'state.json не создан - беру состояние до запуска, чтобы не отправить дубли'
+            if (Test-Path $pre) { Copy-Item $pre 'state.json' -Force }
+          }
+
+      - name: Save state and signal logs
+        shell: pwsh
+        run: |
+          git config user.name 'trade-bot'
+          git config user.email 'trade-bot@users.noreply.github.com'
+          $files = @('state.json', 'signals-futures.csv', 'signals-binary.csv') | Where-Object { Test-Path $_ }
+          if ($files) { git add -- @files }
+          if (git diff --cached --quiet) {
+            Write-Host 'Изменений нет'
+          } else {
+            git commit -m 'bot: state update'
+            git pull --rebase "https://x-access-token:$env:GH_TOKEN@github.com/$($env:GITHUB_REPOSITORY).git" "$env:GITHUB_REF_NAME"
+            if ($LASTEXITCODE -ne 0) { git rebase --abort; exit 1 }
+            git push "https://x-access-token:$env:GH_TOKEN@github.com/$($env:GITHUB_REPOSITORY).git" "HEAD:$env:GITHUB_REF_NAME"
+          }
