@@ -1,25 +1,16 @@
 {
   "Futures": {
     "ARBUSDT": 1798704000000,
-    "XRPUSDT": 1798704000000,
     "POPCATUSDT": 1798696800000,
-    "ZECUSDT": 1798720200000,
-    "MAGMAUSDT": 1798722000000,
     "NEARUSDT": 1798694100000,
     "ONDOUSDT": 1798722000000,
-    "ENAUSDT": 1798721100000
+    "XRPUSDT": 1798704000000,
+    "ENAUSDT": 1798721100000,
+    "ZECUSDT": 1798720200000,
+    "MAGMAUSDT": 1798722000000
   },
   "Binary": {},
   "Open": [
-    {
-      "Symbol": "ARBUSDT",
-      "Side": "SHORT",
-      "Entry": 0.10018,
-      "Stop": 0.101288,
-      "Take": 0.0979646,
-      "Time": 1798700400000,
-      "Source": "Bitget fut"
-    },
     {
       "Symbol": "XRPUSDT",
       "Side": "SHORT",
@@ -87,6 +78,7 @@
       -1,
       2.0,
       -1,
+      2.0,
       2.0,
       2.0
     ]
