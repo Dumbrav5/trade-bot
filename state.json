@@ -1,19 +1,22 @@
 {
   "Futures": {
-    "ZECUSDT": 1798742700000,
-    "ADAUSDT": 1798753500000,
-    "SUIUSDT": 1798728300000,
-    "MAGMAUSDT": 1798753500000,
-    "ARBUSDT": 1798704000000,
-    "DOGEUSDT": 1798753500000,
-    "XRPUSDT": 1798749000000,
-    "ENAUSDT": 1798721100000,
-    "ZROUSDT": 1798753500000,
-    "POPCATUSDT": 1798696800000,
     "HYPEUSDT": 1798744500000,
+    "MAGMAUSDT": 1798753500000,
+    "SUIUSDT": 1798758000000,
+    "DOGEUSDT": 1798758000000,
+    "AVAXUSDT": 1798758000000,
+    "XRPUSDT": 1798758000000,
+    "ONDOUSDT": 1798753500000,
+    "ZROUSDT": 1798753500000,
     "NEARUSDT": 1798694100000,
+    "POPCATUSDT": 1798696800000,
+    "LINKUSDT": 1798758000000,
+    "ADAUSDT": 1798753500000,
+    "ENAUSDT": 1798721100000,
     "LTCUSDT": 1798756200000,
-    "ONDOUSDT": 1798753500000
+    "VIRTUALUSDT": 1798758000000,
+    "ARBUSDT": 1798758000000,
+    "ZECUSDT": 1798742700000
   },
   "Binary": {},
   "Open": [
@@ -70,10 +73,72 @@
       "Take": 39.45300676985342,
       "Time": 1798756200000,
       "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "XRPUSDT",
+      "Side": "SHORT",
+      "Entry": 0.7385,
+      "Stop": 0.7429600804583478,
+      "Take": 0.7295798390833044,
+      "Time": 1798758000000,
+      "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "DOGEUSDT",
+      "Side": "SHORT",
+      "Entry": 0.04612,
+      "Stop": 0.046425186878661207,
+      "Take": 0.04550962624267759,
+      "Time": 1798758000000,
+      "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "SUIUSDT",
+      "Side": "SHORT",
+      "Entry": 0.5489,
+      "Stop": 0.5539942022944261,
+      "Take": 0.538711595411148,
+      "Time": 1798758000000,
+      "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "LINKUSDT",
+      "Side": "SHORT",
+      "Entry": 7.423,
+      "Stop": 7.480771953746962,
+      "Take": 7.307456092506075,
+      "Time": 1798758000000,
+      "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "ARBUSDT",
+      "Side": "SHORT",
+      "Entry": 0.09461,
+      "Stop": 0.09547669755209565,
+      "Take": 0.09287660489580872,
+      "Time": 1798758000000,
+      "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "AVAXUSDT",
+      "Side": "SHORT",
+      "Entry": 5.511,
+      "Stop": 5.545610538859195,
+      "Take": 5.4417789222816095,
+      "Time": 1798758000000,
+      "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "VIRTUALUSDT",
+      "Side": "SHORT",
+      "Entry": 0.2865,
+      "Stop": 0.28870998792488656,
+      "Take": 0.2820800241502268,
+      "Time": 1798758000000,
+      "Source": "Bitget fut"
     }
   ],
   "Day": {
-    "Signals": 12,
     "Results": [
       -1,
       2.0,
@@ -89,6 +154,7 @@
       -1,
       -1
     ],
+    "Signals": 19,
     "Date": "2027-01-01"
   }
 }
