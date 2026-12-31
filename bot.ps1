@@ -20,27 +20,50 @@ $StatePath = Join-Path $PSScriptRoot 'state.json'
 $script:Sources = switch ($Exchange) { 'Bybit' { @('Bybit') } 'Binance' { @('Binance') } default { @('Bybit', 'Binance') } }
 $script:LastSource = @{}
 
-function Invoke-Bybit([string]$Url) {
-    $resp = $null
-    for ($try = 1; $try -le 3 -and -not $resp; $try++) {
-        try { $resp = Invoke-RestMethod -Uri $Url -TimeoutSec 30 }
-        catch { if ($try -eq 3) { throw }; Start-Sleep -Seconds (5 * $try) }
-        if ($resp -and $resp.retCode -ne 0 -and $resp.retCode -ne 10001) { throw "Bybit: $($resp.retMsg)" }
-        if ($resp -and $resp.retCode -eq 10001) { Start-Sleep -Seconds 5; $resp = $null }
+$script:Blocked = @{}
+
+function Get-HttpStatus($ErrorRecord) {
+    $e = $ErrorRecord.Exception
+    while ($e) {
+        if ($e -is [Net.WebException] -and $e.Response) { return [int]$e.Response.StatusCode }
+        $e = $e.InnerException
     }
-    if (-not $resp) { throw 'Bybit не отвечает' }
-    $resp
+    return 0
+}
+
+function Invoke-Retry([scriptblock]$Request, [string]$Name, [int]$Tries = 3) {
+    $status = 0
+    for ($try = 1; $try -le $Tries; $try++) {
+        try { return & $Request }
+        catch {
+            $status = Get-HttpStatus $_
+            if ($status -in 403, 451) { throw "${Name} $status (доступ с этого IP закрыт)" }
+            if ($try -eq $Tries) { throw "$Name : $($_.Exception.Message)" }
+            Start-Sleep -Seconds (3 * $try)
+        }
+    }
+}
+
+function Invoke-Bybit([string]$Url) {
+    $r = Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'Bybit'
+    if ($r.retCode -ne 0 -and $r.retCode -ne 10001) { throw "Bybit: $($r.retMsg)" }
+    $r
 }
 
 function Invoke-Binance([string]$Url) {
-    $resp = $null
-    for ($try = 1; $try -le 3 -and -not $resp; $try++) {
-        try { $resp = Invoke-RestMethod -Uri $Url -TimeoutSec 30 }
-        catch { if ($try -eq 3) { throw }; Start-Sleep -Seconds (3 * $try) }
-    }
-    if ($null -eq $resp) { throw 'Binance не отвечает' }
-    if ($resp.PSObject.Properties.Name -contains 'code') { throw "Binance: $($resp.msg)" }
-    $resp
+    $r = Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'Binance'
+    if ($r.PSObject.Properties.Name -contains 'code' -and $null -ne $r.code) { throw "Binance: $($r.msg)" }
+    $r
+}
+
+function Invoke-Mexc([string]$Url) {
+    Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'MEXC'
+}
+
+function Invoke-Bitget([string]$Url) {
+    $r = Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'Bitget'
+    if ($r.code -ne '00000') { throw "Bitget: $($r.msg)" }
+    $r
 }
 
 function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [string]$Interval, [int]$Count) {
@@ -54,6 +77,47 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
             $resp = Invoke-Bybit "https://api.bybit.com/v5/market/kline?category=$cat&symbol=$Symbol&interval=$Interval&limit=1000&end=$end"
             $rows = @($resp.result.list)
             if ($rows.Count -eq 0) { break }
+            [array]::Reverse($rows)
+            $oldest = [long]$rows[0][0]
+            $batch = foreach ($r in $rows) {
+                if ([long]$r[0] + $ms -le $now) {
+                    [pscustomobject]@{
+                        Time       = [long]$r[0]
+                        Close_Time = [long]$r[0] + $ms - 1
+                        Open       = [double]$r[1]
+                        High       = [double]$r[2]
+                        Low        = [double]$r[3]
+                        Close      = [double]$r[4]
+                    }
+                }
+            }
+        }
+        elseif ($Source -eq 'MEXC') {
+            $bi = @{ '5' = '5m'; '15' = '15m'; '60' = '60m' }[$Interval]
+            $resp = Invoke-Mexc "https://api.mexc.com/api/v3/klines?symbol=$Symbol&interval=$bi&limit=500"
+            $rows = @($resp)
+            if ($rows.Count -eq 0 -or $null -eq $rows[0][0]) { break }
+            $oldest = [long]$rows[0][0]
+            $batch = foreach ($r in $rows) {
+                if ([long]$r[6] -lt $now) {
+                    [pscustomobject]@{
+                        Time       = [long]$r[0]
+                        Close_Time = [long]$r[6]
+                        Open       = [double]$r[1]
+                        High       = [double]$r[2]
+                        Low        = [double]$r[3]
+                        Close      = [double]$r[4]
+                    }
+                }
+            }
+        }
+        elseif ($Source -eq 'Bitget') {
+            $gr = @{ '5' = '5m'; '15' = '15m'; '60' = '1H' }[$Interval]
+            $url = "https://api.bitget.com/api/v2/mix/market/candles?symbol=$Symbol&granularity=$gr&limit=1000&productType=usdt-futures"
+            if ($all.Count -gt 0) { $url += "&endTime=$end" }
+            $resp = Invoke-Bitget $url
+            $rows = @($resp.data)
+            if ($rows.Count -eq 0 -or $null -eq $rows[0][0]) { break }
             [array]::Reverse($rows)
             $oldest = [long]$rows[0][0]
             $batch = foreach ($r in $rows) {
@@ -99,17 +163,48 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
 
 function Get-Candles([string]$Symbol, [string]$Market, [string]$Interval, [int]$Count) {
     $errors = @()
+    $chain = @()
     foreach ($src in $script:Sources) {
+        $chain += "$src/primary"
+        if ($src -eq 'Bybit' -or $src -eq 'Binance') {
+            $chain += "$src/fallback1"
+            $chain += "$src/fallback2"
+        }
+    }
+    $tried = @{}
+    foreach ($entry in $chain) {
+        $src, $mode = $entry -split '/'
+        if ($mode -eq 'fallback1') {
+            $src = 'Bitget'; $mkt = 'linear'
+        }
+        elseif ($mode -eq 'fallback2') {
+            $src = 'MEXC'; $mkt = 'spot'
+        }
+        elseif ($src -eq 'MEXC') {
+            $mkt = 'spot'
+        }
+        else {
+            $mkt = $Market
+        }
+        $key = "$src/$mkt"
+        if ($tried.ContainsKey($key)) { continue }
+        $tried[$key] = $true
+        if ($script:Blocked.ContainsKey($key)) {
+            $errors += "$src/${mkt}: недоступен с этого IP ($($script:Blocked[$key]))"
+            continue
+        }
         try {
-            $c = Get-CandlesFrom $src $Symbol $Market $Interval $Count
+            $c = Get-CandlesFrom $src $Symbol $mkt $Interval $Count
             if ($c.Length -ge [Math]::Min(60, $Count)) {
-                $script:LastSource[$Symbol] = "$src $(if ($Market -eq 'spot') { 'spot' } else { 'fut' })"
+                $script:LastSource[$Symbol] = "$src $(if ($mkt -eq 'spot') { 'spot' } else { 'fut' })"
                 return $c
             }
-            $errors += "$src ${Market}: мало свечей ($($c.Length))"
+            $errors += "$src/${mkt}: мало свечей ($($c.Length))"
         }
         catch {
-            $errors += "$src ${Market}: $($_.Exception.Message)"
+            $msg = $_.Exception.Message
+            if ($msg -match '^(\w+) (403|451)') { $script:Blocked[$key] = $Matches[2] }
+            $errors += "$src/${mkt}: $msg"
         }
     }
     throw "$Symbol ${Market}: нет данных ($($errors -join '; '))"
@@ -464,7 +559,7 @@ function Find-Signals-Binary {
 Write-Host "Слежу за: $($Symbols -join ', '). Режим: $Mode. Источник: $($script:Sources -join ' → '). Остановить: Ctrl+C"
 while ($true) {
     if ($useFutures) { Find-Signals-Futures }
-    if ($useBinary) { Find-Signals-Binary }
+    if ($useBinary -and -not $cloud) { Find-Signals-Binary }
     if ($cloud) {
         try {
             [pscustomobject]@{ Futures = $sentF; Binary = $sentB } | ConvertTo-Json -Depth 5 | Set-Content $StatePath -Encoding UTF8
