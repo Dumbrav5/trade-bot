@@ -49,7 +49,7 @@ function Invoke-Bitget([string]$Url) {
 }
 
 function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [string]$Interval, [int]$Count) {
-    $ms = @{ '5' = 300000; '15' = 900000; '60' = 3600000 }[$Interval]
+    $ms = @{ '5' = 300000; '15' = 900000; '60' = 3600000; '240' = 14400000 }[$Interval]
     $all = New-Object System.Collections.Generic.List[object]
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     $end = $now
@@ -77,7 +77,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
             }
         }
         elseif ($Source -eq 'MEXC') {
-            $bi = @{ '5' = '5m'; '15' = '15m'; '60' = '60m' }[$Interval]
+            $bi = @{ '5' = '5m'; '15' = '15m'; '60' = '60m'; '240' = '4h' }[$Interval]
             $resp = Invoke-Mexc "https://api.mexc.com/api/v3/klines?symbol=$Symbol&interval=$bi&limit=500"
             $rows = @($resp)
             if ($rows.Count -eq 0 -or $null -eq $rows[0][0]) { break }
@@ -120,7 +120,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
             }
         }
         else {
-            $bi = @{ '5' = '5m'; '15' = '15m'; '60' = '1h' }[$Interval]
+            $bi = @{ '5' = '5m'; '15' = '15m'; '60' = '1h'; '240' = '4h' }[$Interval]
             $base = if ($Market -eq 'spot') { 'https://api.binance.com/api/v3/klines' } else { 'https://fapi.binance.com/fapi/v1/klines' }
             $json = Invoke-Binance "$base`?symbol=$Symbol&interval=$bi&limit=$lim&endTime=$end"
             if ($null -eq $json) { break }
@@ -240,8 +240,10 @@ function Get-Atr($Candles, [int]$Period = 14) {
 
 function Get-Market([string]$Symbol, [int]$Count15) {
     $m15 = Get-Candles $Symbol 'linear' '15' $Count15
+    $srcMain = $script:LastSource[$Symbol]
     $h1 = Get-Candles $Symbol 'linear' '60' ([int]($Count15 / 4) + 600)
-    if ($m15.Length -lt 250 -or $h1.Length -lt 250) { throw "Мало данных по $Symbol" }
+    $h4 = Get-Candles $Symbol 'spot' '240' ([int]($Count15 / 16) + 600)
+    if ($m15.Length -lt 250 -or $h1.Length -lt 250 -or $h4.Length -lt 250) { throw "Мало данных по $Symbol" }
 
     $close15 = [double[]]$m15.Close
     $close1h = [double[]]$h1.Close
@@ -257,10 +259,23 @@ function Get-Market([string]$Symbol, [int]$Count15) {
         elseif ($close1h[$j] -lt $slow[$j] -and $fast[$j] -lt $slow[$j]) { $trend[$i] = -1 }
     }
 
+    $close4h = [double[]]$h4.Close
+    $fast4 = Get-Ema $close4h 50
+    $slow4 = Get-Ema $close4h 200
+    $trend4 = New-Object int[] $m15.Length
+    $j = -1
+    for ($i = 0; $i -lt $m15.Length; $i++) {
+        while ($j + 1 -lt $h4.Length -and $h4[$j + 1].Close_Time -le $m15[$i].Close_Time) { $j++ }
+        if ($j -lt 200) { continue }
+        if ($close4h[$j] -gt $slow4[$j] -and $fast4[$j] -gt $slow4[$j]) { $trend4[$i] = 1 }
+        elseif ($close4h[$j] -lt $slow4[$j] -and $fast4[$j] -lt $slow4[$j]) { $trend4[$i] = -1 }
+    }
+
     @{
-        Source  = $script:LastSource[$Symbol]
+        Source  = $srcMain
         Candles = $m15
-        Trend   = $trend
+        Trend    = $trend
+        Trend4   = $trend4
         Ema     = Get-Ema $close15 20
         Rsi     = Get-Rsi $close15
         Atr     = Get-Atr $m15
