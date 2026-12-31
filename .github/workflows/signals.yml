@@ -62,7 +62,7 @@ jobs:
           }
 
       - name: Chain next run
-        if: success()
+        if: always()
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
