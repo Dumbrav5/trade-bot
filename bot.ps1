@@ -118,7 +118,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
             $resp = Invoke-Bitget $url
             $rows = @($resp.data)
             if ($rows.Count -eq 0 -or $null -eq $rows[0][0]) { break }
-            [array]::Reverse($rows)
+            $rows = @($rows | Sort-Object { [long]$_[0] })
             $oldest = [long]$rows[0][0]
             $batch = foreach ($r in $rows) {
                 if ([long]$r[0] + $ms -le $now) {
@@ -166,19 +166,13 @@ function Get-Candles([string]$Symbol, [string]$Market, [string]$Interval, [int]$
     $chain = @()
     foreach ($src in $script:Sources) {
         $chain += "$src/primary"
-        if ($src -eq 'Bybit' -or $src -eq 'Binance') {
-            $chain += "$src/fallback1"
-            $chain += "$src/fallback2"
-        }
+        if ($src -eq 'Bybit' -or $src -eq 'Binance') { $chain += "$src/fallback" }
     }
     $tried = @{}
     foreach ($entry in $chain) {
         $src, $mode = $entry -split '/'
-        if ($mode -eq 'fallback1') {
-            $src = 'Bitget'; $mkt = 'linear'
-        }
-        elseif ($mode -eq 'fallback2') {
-            $src = 'MEXC'; $mkt = 'spot'
+        if ($mode -eq 'fallback') {
+            if ($Market -eq 'spot') { $src = 'MEXC'; $mkt = 'spot' } else { $src = 'Bitget'; $mkt = 'linear' }
         }
         elseif ($src -eq 'MEXC') {
             $mkt = 'spot'
@@ -556,7 +550,7 @@ function Find-Signals-Binary {
     }
 }
 
-Write-Host "Слежу за: $($Symbols -join ', '). Режим: $Mode. Источник: $($script:Sources -join ' → '). Остановить: Ctrl+C"
+Write-Host "Слежу за: $($Symbols -join ', '). Режим: $Mode. Источник: $($script:Sources -join ' → '). Запасной: Bitget (фьючерсы) / MEXC (спот). Остановить: Ctrl+C"
 while ($true) {
     if ($useFutures) { Find-Signals-Futures }
     if ($useBinary -and -not $cloud) { Find-Signals-Binary }
