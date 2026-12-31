@@ -1,11 +1,11 @@
 {
   "Futures": {
-    "POPCATUSDT": 1798696800000,
-    "NEARUSDT": 1798694100000,
-    "ONDOUSDT": 1798694100000,
     "MAGMAUSDT": 1798683300000,
     "XRPUSDT": 1798704000000,
-    "ARBUSDT": 1798704000000
+    "POPCATUSDT": 1798696800000,
+    "ONDOUSDT": 1798694100000,
+    "ARBUSDT": 1798704000000,
+    "NEARUSDT": 1798694100000
   },
   "Binary": {},
   "Open": [
@@ -64,7 +64,7 @@
       -1.0,
       -1
     ],
-    "Date": "2026-12-31",
-    "Signals": 11
+    "Signals": 11,
+    "Date": "2026-12-31"
   }
 }
