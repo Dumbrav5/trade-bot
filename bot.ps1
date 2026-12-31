@@ -8,7 +8,9 @@
     [double]$StopAtr = 1.5,
     [double]$RewardRisk = 2.0,
     [double]$CostPerSide = 0.00055,
-    [double]$Payout = 0.8
+    [double]$Payout = 0.8,
+    [double]$Deposit = 0,
+    [double]$RiskPercent = 1.0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,11 +26,11 @@ function Get-Signal-Futures($M, [int]$i) {
     $c = $M.Candles[$i]; $p = $M.Candles[$i - 1]
     $ema = $M.Ema[$i]; $rsi = $M.Rsi[$i]
 
-    if ($M.Trend[$i] -eq 1 -and ($c.Low -le $ema -or $p.Low -le $M.Ema[$i - 1]) -and
+    if ($M.Trend[$i] -eq 1 -and $M.Trend4[$i] -eq 1 -and ($c.Low -le $ema -or $p.Low -le $M.Ema[$i - 1]) -and
         $c.Close -gt $ema -and $c.Close -gt $c.Open -and $c.Close -gt $p.High -and
         $rsi -ge 45 -and $rsi -le 65) { return 1 }
 
-    if ($M.Trend[$i] -eq -1 -and ($c.High -ge $ema -or $p.High -ge $M.Ema[$i - 1]) -and
+    if ($M.Trend[$i] -eq -1 -and $M.Trend4[$i] -eq -1 -and ($c.High -ge $ema -or $p.High -ge $M.Ema[$i - 1]) -and
         $c.Close -lt $ema -and $c.Close -lt $c.Open -and $c.Close -lt $p.Low -and
         $rsi -ge 35 -and $rsi -le 55) { return -1 }
 
@@ -246,10 +248,11 @@ function Find-Signals-Futures {
             $side = Get-Signal-Futures $m $i
             $time = [DateTimeOffset]::FromUnixTimeMilliseconds($c.Close_Time + 1).ToLocalTime().ToString('dd.MM HH:mm')
             $trendName = @{ -1 = 'вниз'; 0 = 'нет'; 1 = 'вверх' }[$m.Trend[$i]]
+            $trend4Name = @{ -1 = 'вниз'; 0 = 'нет'; 1 = 'вверх' }[$m.Trend4[$i]]
             $src = if ($m['Source']) { $m['Source'] } else { $script:LastSource[$s] }
 
             if ($side -eq 0) {
-                Write-Host ("{0}  ФЬЮЧЕРС  {1,-10} [{2}] цена {3}  тренд 1h: {4}  RSI {5:N0}  - входа нет" -f $time, $s, $src, (Format-Price $c.Close), $trendName, $m.Rsi[$i])
+                Write-Host ("{0}  ФЬЮЧЕРС  {1,-10} [{2}] цена {3}  тренд 1h: {4}, 4h: {5}  RSI {6:N0}  - входа нет" -f $time, $s, $src, (Format-Price $c.Close), $trendName, $trend4Name, $m.Rsi[$i])
                 continue
             }
             if ($sentF[$s] -eq $c.Time) { continue }
@@ -261,6 +264,15 @@ function Find-Signals-Futures {
             $stop = Format-Price ($c.Close - $side * $risk)
             $take = Format-Price ($c.Close + $side * $risk * $RewardRisk)
             $until = [DateTimeOffset]::FromUnixTimeMilliseconds($c.Time + 1800000).ToLocalTime().ToString('HH:mm')
+
+            $dep = if ($env:DEPOSIT) { [double]$env:DEPOSIT } else { $Deposit }
+            $size = ''
+            if ($dep -gt 0 -and $risk -gt 0) {
+                $riskMoney = $dep * $RiskPercent / 100
+                $qty = $riskMoney / $risk
+                $size = "Объём при депозите $([Math]::Round($dep, 2)) USDT (риск $($RiskPercent)% = $([Math]::Round($riskMoney, 2)) USDT): $([Math]::Round($qty, 8)) $($s -replace 'USDT$', '') (примерно $([Math]::Round($qty * $c.Close, 2)) USDT)`n"
+            }
+
             Write-Host "$time  ФЬЮЧЕРС  $s [$src] >>> $name  вход $(Format-Price $c.Close)  стоп $stop  тейк $take  актуален до $until" -ForegroundColor $color
             try { [Console]::Beep(1000, 400) } catch { }
 
@@ -268,7 +280,7 @@ function Find-Signals-Futures {
                 Export-Csv -Path (Join-Path $PSScriptRoot 'signals-futures.csv') -Append -NoTypeInformation -Encoding UTF8
 
             if ($config) {
-                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).`nРиск на сделку - не больше 1-2% депозита."
+                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`n${size}Сигнал актуален до $until (закрытие следующей 15-минутной свечи).`nРиск на сделку - не больше 1-2% депозита."
                 Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
             }
         }
