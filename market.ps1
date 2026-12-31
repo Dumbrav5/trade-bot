@@ -1,0 +1,268 @@
+﻿# Только функции: сеть (Bybit/Binance/Bitget/MEXC), свечи, индикаторы. Подключается через dot-source из bot.ps1 и из параллельных потоков.
+$script:Sources = @('Bybit', 'Binance')
+$script:LastSource = @{}
+
+$script:Blocked = @{}
+
+function Get-HttpStatus($ErrorRecord) {
+    $e = $ErrorRecord.Exception
+    while ($e) {
+        if ($e -is [Net.WebException] -and $e.Response) { return [int]$e.Response.StatusCode }
+        $e = $e.InnerException
+    }
+    return 0
+}
+
+function Invoke-Retry([scriptblock]$Request, [string]$Name, [int]$Tries = 3) {
+    $status = 0
+    for ($try = 1; $try -le $Tries; $try++) {
+        try { return & $Request }
+        catch {
+            $status = Get-HttpStatus $_
+            if ($status -in 403, 451) { throw "${Name} $status (доступ с этого IP закрыт)" }
+            if ($try -eq $Tries) { throw "$Name : $($_.Exception.Message)" }
+            Start-Sleep -Seconds (3 * $try)
+        }
+    }
+}
+
+function Invoke-Bybit([string]$Url) {
+    $r = Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'Bybit'
+    if ($r.retCode -ne 0 -and $r.retCode -ne 10001) { throw "Bybit: $($r.retMsg)" }
+    $r
+}
+
+function Invoke-Binance([string]$Url) {
+    $r = Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'Binance'
+    if ($r.PSObject.Properties.Name -contains 'code' -and $null -ne $r.code) { throw "Binance: $($r.msg)" }
+    $r
+}
+
+function Invoke-Mexc([string]$Url) {
+    Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'MEXC'
+}
+
+function Invoke-Bitget([string]$Url) {
+    $r = Invoke-Retry { Invoke-RestMethod -Uri $Url -TimeoutSec 30 } 'Bitget'
+    if ($r.code -ne '00000') { throw "Bitget: $($r.msg)" }
+    $r
+}
+
+function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [string]$Interval, [int]$Count) {
+    $ms = @{ '5' = 300000; '15' = 900000; '60' = 3600000 }[$Interval]
+    $all = New-Object System.Collections.Generic.List[object]
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $end = $now
+    while ($all.Count -lt $Count) {
+        $lim = [Math]::Min(1000, [Math]::Max(10, $Count - $all.Count + 2))
+        if ($Source -eq 'Bybit') {
+            $cat = if ($Market -eq 'spot') { 'spot' } else { 'linear' }
+            $resp = Invoke-Bybit "https://api.bybit.com/v5/market/kline?category=$cat&symbol=$Symbol&interval=$Interval&limit=1000&end=$end"
+            $rows = @($resp.result.list)
+            if ($rows.Count -eq 0) { break }
+            [array]::Reverse($rows)
+            $got = $rows.Count; $lim = 1000
+            $oldest = [long]$rows[0][0]
+            $batch = foreach ($r in $rows) {
+                if ([long]$r[0] + $ms -le $now) {
+                    [pscustomobject]@{
+                        Time       = [long]$r[0]
+                        Close_Time = [long]$r[0] + $ms - 1
+                        Open       = [double]$r[1]
+                        High       = [double]$r[2]
+                        Low        = [double]$r[3]
+                        Close      = [double]$r[4]
+                    }
+                }
+            }
+        }
+        elseif ($Source -eq 'MEXC') {
+            $bi = @{ '5' = '5m'; '15' = '15m'; '60' = '60m' }[$Interval]
+            $resp = Invoke-Mexc "https://api.mexc.com/api/v3/klines?symbol=$Symbol&interval=$bi&limit=500"
+            $rows = @($resp)
+            if ($rows.Count -eq 0 -or $null -eq $rows[0][0]) { break }
+            $oldest = [long]$rows[0][0]
+            $got = 0; $lim = 1
+            $batch = foreach ($r in $rows) {
+                if ([long]$r[6] -lt $now) {
+                    [pscustomobject]@{
+                        Time       = [long]$r[0]
+                        Close_Time = [long]$r[6]
+                        Open       = [double]$r[1]
+                        High       = [double]$r[2]
+                        Low        = [double]$r[3]
+                        Close      = [double]$r[4]
+                    }
+                }
+            }
+        }
+        elseif ($Source -eq 'Bitget') {
+            $gr = @{ '5' = '5m'; '15' = '15m'; '60' = '1H' }[$Interval]
+            $url = "https://api.bitget.com/api/v2/mix/market/candles?symbol=$Symbol&granularity=$gr&limit=$lim&productType=usdt-futures"
+            if ($all.Count -gt 0) { $url += "&endTime=$end" }
+            $resp = Invoke-Bitget $url
+            $rows = @($resp.data)
+            if ($rows.Count -eq 0 -or $null -eq $rows[0][0]) { break }
+            $got = $rows.Count
+            $rows = @($rows | Sort-Object { [long]$_[0] })
+            $oldest = [long]$rows[0][0]
+            $batch = foreach ($r in $rows) {
+                if ([long]$r[0] + $ms -le $now) {
+                    [pscustomobject]@{
+                        Time       = [long]$r[0]
+                        Close_Time = [long]$r[0] + $ms - 1
+                        Open       = [double]$r[1]
+                        High       = [double]$r[2]
+                        Low        = [double]$r[3]
+                        Close      = [double]$r[4]
+                    }
+                }
+            }
+        }
+        else {
+            $bi = @{ '5' = '5m'; '15' = '15m'; '60' = '1h' }[$Interval]
+            $base = if ($Market -eq 'spot') { 'https://api.binance.com/api/v3/klines' } else { 'https://fapi.binance.com/fapi/v1/klines' }
+            $json = Invoke-Binance "$base`?symbol=$Symbol&interval=$bi&limit=$lim&endTime=$end"
+            if ($null -eq $json) { break }
+            $rows = @($json)
+            if ($rows.Count -eq 0 -or $null -eq $rows[0][0]) { break }
+            $got = $rows.Count
+            $oldest = [long]$rows[0][0]
+            $batch = foreach ($r in $rows) {
+                if ([long]$r[6] -lt $now) {
+                    [pscustomobject]@{
+                        Time       = [long]$r[0]
+                        Close_Time = [long]$r[6]
+                        Open       = [double]$r[1]
+                        High       = [double]$r[2]
+                        Low        = [double]$r[3]
+                        Close      = [double]$r[4]
+                    }
+                }
+            }
+        }
+        $all.InsertRange(0, [object[]]@($batch))
+        $end = $oldest - 1
+        if ($got -lt $lim) { break }
+    }
+    , $all.ToArray()
+}
+
+function Get-Candles([string]$Symbol, [string]$Market, [string]$Interval, [int]$Count) {
+    $errors = @()
+    $chain = @()
+    foreach ($src in $script:Sources) {
+        $chain += "$src/primary"
+        if ($src -eq 'Bybit' -or $src -eq 'Binance') { $chain += "$src/fallback" }
+    }
+    $tried = @{}
+    foreach ($entry in $chain) {
+        $src, $mode = $entry -split '/'
+        if ($mode -eq 'fallback') {
+            if ($Market -eq 'spot') { $src = 'MEXC'; $mkt = 'spot' } else { $src = 'Bitget'; $mkt = 'linear' }
+        }
+        elseif ($src -eq 'MEXC') {
+            $mkt = 'spot'
+        }
+        else {
+            $mkt = $Market
+        }
+        $key = "$src/$mkt"
+        if ($tried.ContainsKey($key)) { continue }
+        $tried[$key] = $true
+        if ($script:Blocked.ContainsKey($key)) {
+            $errors += "$src/${mkt}: недоступен с этого IP ($($script:Blocked[$key]))"
+            continue
+        }
+        try {
+            $c = Get-CandlesFrom $src $Symbol $mkt $Interval $Count
+            if ($c.Length -ge [Math]::Min(60, $Count)) {
+                $script:LastSource[$Symbol] = "$src $(if ($mkt -eq 'spot') { 'spot' } else { 'fut' })"
+                return $c
+            }
+            $errors += "$src/${mkt}: мало свечей ($($c.Length))"
+        }
+        catch {
+            $msg = $_.Exception.Message
+            if ($msg -match '^(\w+) (403|451)') { $script:Blocked[$key] = $Matches[2] }
+            $errors += "$src/${mkt}: $msg"
+        }
+    }
+    throw "$Symbol ${Market}: нет данных ($($errors -join '; '))"
+}
+
+$script:NoSpot = @{}
+function Get-Binary-Candles([string]$Symbol, [string]$Interval, [int]$Count) {
+    if (-not $script:NoSpot.ContainsKey($Symbol)) {
+        try { return Get-Candles $Symbol 'spot' $Interval $Count }
+        catch {
+            $script:NoSpot[$Symbol] = $true
+            Write-Host "${Symbol}: спота нет, беру свечи фьючерсов" -ForegroundColor DarkGray
+        }
+    }
+    return Get-Candles $Symbol 'linear' $Interval $Count
+}
+
+function Get-Ema([double[]]$Values, [int]$Period) {
+    $out = New-Object double[] $Values.Length
+    $k = 2.0 / ($Period + 1)
+    $out[0] = $Values[0]
+    for ($i = 1; $i -lt $Values.Length; $i++) {
+        $out[$i] = $Values[$i] * $k + $out[$i - 1] * (1 - $k)
+    }
+    , $out
+}
+
+function Get-Rsi([double[]]$Close, [int]$Period = 14) {
+    $out = New-Object double[] $Close.Length
+    $gain = 0.0; $loss = 0.0
+    for ($i = 1; $i -lt $Close.Length; $i++) {
+        $d = $Close[$i] - $Close[$i - 1]
+        $n = [Math]::Min($i, $Period)
+        $gain = ($gain * ($n - 1) + [Math]::Max($d, 0)) / $n
+        $loss = ($loss * ($n - 1) + [Math]::Max(-$d, 0)) / $n
+        if ($loss -eq 0) { $out[$i] = 100 } else { $out[$i] = 100 - 100 / (1 + $gain / $loss) }
+    }
+    , $out
+}
+
+function Get-Atr($Candles, [int]$Period = 14) {
+    $out = New-Object double[] $Candles.Length
+    $out[0] = $Candles[0].High - $Candles[0].Low
+    for ($i = 1; $i -lt $Candles.Length; $i++) {
+        $c = $Candles[$i]; $p = $Candles[$i - 1].Close
+        $tr = [Math]::Max($c.High - $c.Low, [Math]::Max([Math]::Abs($c.High - $p), [Math]::Abs($c.Low - $p)))
+        $n = [Math]::Min($i + 1, $Period)
+        $out[$i] = ($out[$i - 1] * ($n - 1) + $tr) / $n
+    }
+    , $out
+}
+
+function Get-Market([string]$Symbol, [int]$Count15) {
+    $m15 = Get-Candles $Symbol 'linear' '15' $Count15
+    $h1 = Get-Candles $Symbol 'linear' '60' ([int]($Count15 / 4) + 600)
+    if ($m15.Length -lt 250 -or $h1.Length -lt 250) { throw "Мало данных по $Symbol" }
+
+    $close15 = [double[]]$m15.Close
+    $close1h = [double[]]$h1.Close
+    $fast = Get-Ema $close1h 50
+    $slow = Get-Ema $close1h 200
+
+    $trend = New-Object int[] $m15.Length
+    $j = -1
+    for ($i = 0; $i -lt $m15.Length; $i++) {
+        while ($j + 1 -lt $h1.Length -and $h1[$j + 1].Close_Time -le $m15[$i].Close_Time) { $j++ }
+        if ($j -lt 200) { continue }
+        if ($close1h[$j] -gt $slow[$j] -and $fast[$j] -gt $slow[$j]) { $trend[$i] = 1 }
+        elseif ($close1h[$j] -lt $slow[$j] -and $fast[$j] -lt $slow[$j]) { $trend[$i] = -1 }
+    }
+
+    @{
+        Source  = $script:LastSource[$Symbol]
+        Candles = $m15
+        Trend   = $trend
+        Ema     = Get-Ema $close15 20
+        Rsi     = Get-Rsi $close15
+        Atr     = Get-Atr $m15
+    }
+}
