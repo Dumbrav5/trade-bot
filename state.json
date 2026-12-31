@@ -1,25 +1,16 @@
 {
   "Futures": {
-    "ENAUSDT": 1798713900000,
-    "POPCATUSDT": 1798696800000,
-    "ARBUSDT": 1798704000000,
-    "ZECUSDT": 1798709400000,
-    "ONDOUSDT": 1798694100000,
+    "MAGMAUSDT": 1798683300000,
     "NEARUSDT": 1798694100000,
+    "ONDOUSDT": 1798694100000,
+    "ARBUSDT": 1798704000000,
     "XRPUSDT": 1798704000000,
-    "MAGMAUSDT": 1798683300000
+    "ENAUSDT": 1798713900000,
+    "ZECUSDT": 1798709400000,
+    "POPCATUSDT": 1798696800000
   },
   "Binary": {},
   "Open": [
-    {
-      "Symbol": "MAGMAUSDT",
-      "Side": "LONG",
-      "Entry": 4.34634,
-      "Stop": 3.73181,
-      "Take": 5.5754,
-      "Time": 1798683300000,
-      "Source": "Bitget fut"
-    },
     {
       "Symbol": "ARBUSDT",
       "Side": "SHORT",
@@ -48,15 +39,6 @@
       "Source": "Bitget fut"
     },
     {
-      "Symbol": "ZECUSDT",
-      "Side": "LONG",
-      "Entry": 1046.66,
-      "Stop": 1028.674764175864,
-      "Take": 1082.630471648272,
-      "Time": 1798709400000,
-      "Source": "Bitget fut"
-    },
-    {
       "Symbol": "ENAUSDT",
       "Side": "LONG",
       "Entry": 0.12738,
@@ -68,6 +50,7 @@
   ],
   "Day": {
     "Signals": 13,
+    "Date": "2026-12-31",
     "Results": [
       2.0,
       2.0,
@@ -75,8 +58,9 @@
       -1.0,
       -1.0,
       -1,
+      2.0,
+      -1,
       2.0
-    ],
-    "Date": "2026-12-31"
+    ]
   }
 }
