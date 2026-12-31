@@ -48,7 +48,7 @@ jobs:
           git config user.name 'trade-bot'
           git config user.email 'trade-bot@users.noreply.github.com'
           $files = @('state.json', 'signals-futures.csv', 'signals-binary.csv') | Where-Object { Test-Path $_ }
-          if ($files) { git add -- @files }
+          if ($files) { foreach ($f in $files) { git add -- "$f" } }
           if (git diff --cached --quiet) {
             Write-Host 'Изменений нет'
           } else {
