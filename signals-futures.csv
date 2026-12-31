@@ -1,3 +1,5 @@
 "Time","Symbol","Source","Side","Entry","Stop","Take","Until"
 "31.12 02:45","POPCATUSDT","Bitget fut","LONG","0.02551","0.0250941","0.0263418","03:00"
 "31.12 13:00","POPCATUSDT","Bitget fut","LONG","0.02564","0.0252377","0.0264445","13:15"
+"31.12 15:30","NEARUSDT","Bitget fut","LONG","2.6428","2.60301","2.72237","15:45"
+"31.12 15:30","ONDOUSDT","Bitget fut","SHORT","0.1464","0.148146","0.142908","15:45"
