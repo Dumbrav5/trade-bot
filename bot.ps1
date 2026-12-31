@@ -331,8 +331,10 @@ function Find-Signals-Futures {
             $stop = Format-Price ($c.Close - $side * $risk)
             $take = Format-Price ($c.Close + $side * $risk * $RewardRisk)
             $until = [DateTimeOffset]::FromUnixTimeMilliseconds($c.Time + 1800000).ToLocalTime().ToString('HH:mm')
+            $lateMin = [Math]::Round(([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - ($c.Time + 1800000)) / 60000)
+            $late = if ($lateMin -gt 1) { " (⚠ получено поздно: свеча закрылась $lateMin мин назад)" } else { '' }
 
-            Write-Host "$time  ФЬЮЧЕРС  $s [$src] >>> $name  вход $(Format-Price $c.Close)  стоп $stop  тейк $take  актуален до $until" -ForegroundColor $color
+            Write-Host "$time  ФЬЮЧЕРС  $s [$src] >>> $name  вход $(Format-Price $c.Close)  стоп $stop  тейк $take  актуален до $until$late" -ForegroundColor $color
             try { [Console]::Beep(1000, 400) } catch { }
 
             [pscustomobject]@{ Time = $time; Symbol = $s; Source = $src; Side = $name; Entry = Format-Price $c.Close; Stop = $stop; Take = $take; Until = $until } |
@@ -344,7 +346,7 @@ function Find-Signals-Futures {
             }
 
             if ($config) {
-                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).`nРиск на сделку - не больше 1-2% депозита."
+                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита."
                 Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
             }
         }
