@@ -1,35 +1,32 @@
-name: probe-sources
+name: probe-symbols
 on:
   workflow_dispatch:
 
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: Probe public market APIs
+      - name: Probe symbol coverage
         run: |
-          probe() {
-            local name="$1" url="$2"
-            local out
-            out=$(curl -s -m 20 -w "|HTTP:%{http_code}" -H "User-Agent: Mozilla/5.0" "$url" || echo "|ERR")
-            local code="${out##*|HTTP:}"
-            local body="${out%|HTTP:*}"
-            echo "=== $name HTTP:$code len:${#body}"
-            echo "${body:0:160}"
+          SYMS="BTCUSDT ETHUSDT SOLUSDT XRPUSDT DOGEUSDT INJUSDT AAVEUSDT NEARUSDT ZROUSDT ZECUSDT HYPEUSDT ENAUSDT SUIUSDT ADAUSDT ONDOUSDT LINKUSDT LTCUSDT ARBUSDT AVAXUSDT MAGMAUSDT PENGUUSDT WIFUSDT VIRTUALUSDT POPCATUSDT"
+          chk() {
+            local name="$1" url="$2" ok="$3" strings="$4"
+            printf "%-10s" "$name"
+            for s in $SYMS; do
+              u="${url//\{S\}/$s}"
+              body=$(curl -s -m 12 -H "User-Agent: Mozilla/5.0" "$u")
+              if echo "$body" | grep -q "$strings"; then printf "1"; else printf "."; fi
+            done
+            echo ""
           }
-          echo "--- $(date -u)"
-          probe "bybit-fut" "https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=15&limit=3"
-          probe "mexc-spot" "https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=3"
-          probe "gate-spot" "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=BTC_USDT&interval=15m&limit=3"
-          probe "gate-fut" "https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=BTC_USDT&interval=15m&limit=3"
-          probe "bitget-mix" "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=15m&limit=3&productType=usdt-futures"
-          probe "bitget-spot" "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=15min&limit=3"
-          probe "okx-swap" "https://www.okx.com/api/v5/market/candles?instId=BTC-USDT-SWAP&bar=15m&limit=3"
-          probe "kucoin-spot" "https://api.kucoin.com/api/v1/market/candles?symbol=BTC-USDT&type=15min"
-          probe "binance-us" "https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=3"
-          probe "cryptocompare" "https://min-api.cryptocompare.com/data/v2/histominute?fsym=BTC&tsym=USDT&limit=3&aggregate=15"
-          probe "coinbase" "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=900"
-          probe "kraken" "https://api.kraken.com/0/public/OHLC?pair=XBTUSDT&interval=15"
-          probe "htx-fut" "https://api.hbdm.com/linear-swap-ex/market/history/kline?contract_code=BTC-USDT&period=15min&size=3"
-          probe "coingecko" "https://api.coingecko.com/api/v3/coins/bitcoin/ohlc?vs_currency=usd&days=1"
+          echo "order: BTC ETH SOL XRP DOGE INJ AAVE NEAR ZRO ZEC HYPE ENA SUI ADA ONDO LINK LTC ARB AVAX MAGMA PENGU WIF VIRTUAL POPCAT"
+          chk "mexc-sp" "https://api.mexc.com/api/v3/klines?symbol={S}&interval=15m&limit=2" "open" "\[\["
+          chk "mexc-fut" "https://contract.mexc.com/api/v1/contract/kline/{S%USDT_USDT}?interval=Min15&start=1798670000&end=1798681000" "open" "close"
+          chk "gate-sp" "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair={S%USDT_USDT}&interval=15m&limit=2" "open" "\[\["
+          chk "gate-fut" "https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract={S%USDT_USDT}&interval=15m&limit=2" "open" "\"o\""
+          chk "bitget-mx" "https://api.bitget.com/api/v2/mix/market/history-candles?symbol={S}&granularity=15m&limit=2&productType=usdt-futures" "open" "\"data\":\[\["
+          chk "okx-swap" "https://www.okx.com/api/v5/market/candles?instId={S%USDT-USDT-SWAP}&bar=15m&limit=2" "open" "\"code\":\"0\""
+          chk "kucoin-sp" "https://api.kucoin.com/api/v1/market/candles?symbol={S%USDT-USDT}&type=15min" "open" "\"code\":\"200000\""
+          chk "htx-fut" "https://api.hbdm.com/linear-swap-ex/market/history/kline?contract_code={S%USDT-USDT}&period=15min&size=2" "status" "\"status\":\"ok\""
+          chk "binance-us" "https://api.binance.us/api/v3/klines?symbol={S}&interval=15m&limit=2" "open" "\[\["
