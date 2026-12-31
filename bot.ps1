@@ -497,7 +497,7 @@ function Find-Signals-Futures {
             $take = Format-Price ($c.Close + $side * $risk * $RewardRisk)
             $until = [DateTimeOffset]::FromUnixTimeMilliseconds($c.Time + 1800000).ToLocalTime().ToString('HH:mm')
             Write-Host "$time  ФЬЮЧЕРС  $s [$src] >>> $name  вход $(Format-Price $c.Close)  стоп $stop  тейк $take  актуален до $until" -ForegroundColor $color
-            [Console]::Beep(1000, 400)
+            try { [Console]::Beep(1000, 400) } catch { }
 
             [pscustomobject]@{ Time = $time; Symbol = $s; Source = $src; Side = $name; Entry = Format-Price $c.Close; Stop = $stop; Take = $take; Until = $until } |
                 Export-Csv -Path (Join-Path $PSScriptRoot 'signals-futures.csv') -Append -NoTypeInformation -Encoding UTF8
@@ -533,7 +533,7 @@ function Find-Signals-Binary {
             $arrow = if ($side -eq 1) { 'ВВЕРХ' } else { 'ВНИЗ' }
             $color = if ($side -eq 1) { 'Green' } else { 'Red' }
             Write-Host "$time  БИНАРНЫЙ  $s [$src] >>> $arrow" -ForegroundColor $color
-            [Console]::Beep(1000, 400)
+            try { [Console]::Beep(1000, 400) } catch { }
 
             [pscustomobject]@{ Time = $time; Symbol = $s; Source = $src; Side = $arrow } |
                 Export-Csv -Path (Join-Path $PSScriptRoot 'signals-binary.csv') -Append -NoTypeInformation -Encoding UTF8
