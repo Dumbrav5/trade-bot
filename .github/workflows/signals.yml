@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: trade-bot
@@ -44,6 +45,8 @@ jobs:
 
       - name: Save state and signal logs
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'trade-bot'
           git config user.email 'trade-bot@users.noreply.github.com'
@@ -56,4 +59,21 @@ jobs:
             git pull --rebase "https://x-access-token:$env:GH_TOKEN@github.com/$($env:GITHUB_REPOSITORY).git" "$env:GITHUB_REF_NAME"
             if ($LASTEXITCODE -ne 0) { git rebase --abort; exit 1 }
             git push "https://x-access-token:$env:GH_TOKEN@github.com/$($env:GITHUB_REPOSITORY).git" "HEAD:$env:GITHUB_REF_NAME"
+          }
+
+      - name: Chain next run
+        if: success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Start-Sleep -Seconds 240
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $body = @{ ref = 'main' } | ConvertTo-Json
+          try {
+            Invoke-RestMethod -Method Post -Uri "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/workflows/signals.yml/dispatches" -Headers $headers -ContentType 'application/json' -Body $body -TimeoutSec 30
+            Write-Host 'Следующий прогон поставлен в очередь (~через 5 минут)'
+          }
+          catch {
+            Write-Host "Не удалось поставить следующий прогон: $($_.Exception.Message)"
           }
