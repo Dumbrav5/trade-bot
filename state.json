@@ -19,33 +19,6 @@
       "Source": "Bitget fut"
     },
     {
-      "Symbol": "POPCATUSDT",
-      "Side": "LONG",
-      "Entry": 0.02545,
-      "Stop": 0.0250194,
-      "Take": 0.0263112,
-      "Time": 1798683300000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "POPCATUSDT",
-      "Side": "LONG",
-      "Entry": 0.02551,
-      "Stop": 0.0250941,
-      "Take": 0.0263418,
-      "Time": 1798684200000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "POPCATUSDT",
-      "Side": "LONG",
-      "Entry": 0.02564,
-      "Stop": 0.0252377,
-      "Take": 0.0264445,
-      "Time": 1798685100000,
-      "Source": "Bitget fut"
-    },
-    {
       "Symbol": "NEARUSDT",
       "Side": "LONG",
       "Entry": 2.6428,
@@ -61,24 +34,6 @@
       "Stop": 0.148146,
       "Take": 0.142908,
       "Time": 1798694100000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "POPCATUSDT",
-      "Side": "LONG",
-      "Entry": 0.02802,
-      "Stop": 0.0264739,
-      "Take": 0.0311122,
-      "Time": 1798696800000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "XRPUSDT",
-      "Side": "SHORT",
-      "Entry": 0.7626,
-      "Stop": 0.767482,
-      "Take": 0.752837,
-      "Time": 1798700400000,
       "Source": "Bitget fut"
     },
     {
