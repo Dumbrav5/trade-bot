@@ -323,10 +323,17 @@ function Find-Signals-Futures {
                 continue
             }
             if ($sentF[$s] -eq $c.Time) { continue }
+
+            $name = if ($side -eq 1) { 'LONG' } else { 'SHORT' }
+            $busy = @($openSignals | Where-Object { $_.Symbol -eq $s -and $_.Side -eq $name })
+            if ($busy.Count -gt 0) {
+                $busyText = ($busy | ForEach-Object { "$($_.Side) с $([DateTimeOffset]::FromUnixTimeMilliseconds([long]$_.Time).ToLocalTime().ToString('HH:mm'))" }) -join ', '
+                Write-Host ("{0}  ФЬЮЧЕРС  {1} [{2}] >>> {3} пропущен: по паре уже открыт сигнал ({4})" -f $time, $s, $src, $name, $busyText) -ForegroundColor DarkYellow
+                continue
+            }
             $sentF[$s] = $c.Time
 
             $risk = $m.Atr[$i] * $StopAtr
-            $name = if ($side -eq 1) { 'LONG' } else { 'SHORT' }
             $color = if ($side -eq 1) { 'Green' } else { 'Red' }
             $stop = Format-Price ($c.Close - $side * $risk)
             $take = Format-Price ($c.Close + $side * $risk * $RewardRisk)
@@ -395,10 +402,10 @@ function Find-Signals-Binary {
 
 Write-Host "Слежу за: $($Symbols -join ', '). Режим: $Mode. Источник: $($script:Sources -join ' → '). Запасной: Bitget (фьючерсы) / MEXC (спот). Остановить: Ctrl+C"
 while ($true) {
+    if ($cloud) { Close-OpenSignals | Out-Null }
     if ($useFutures) { Find-Signals-Futures }
     if ($useBinary -and -not $cloud) { Find-Signals-Binary }
     if ($cloud) {
-        Close-OpenSignals | Out-Null
         Send-DailySummary
         try {
             [pscustomobject]@{ Futures = $sentF; Binary = $sentB; Open = @($openSignals); Day = $dayStats } | ConvertTo-Json -Depth 8 | Set-Content $StatePath -Encoding UTF8
