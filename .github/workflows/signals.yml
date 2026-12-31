@@ -19,7 +19,6 @@ jobs:
     env:
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      DEPOSIT: ${{ secrets.DEPOSIT }}
       TZ: Asia/Vladivostok
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +47,7 @@ jobs:
         run: |
           git config user.name 'trade-bot'
           git config user.email 'trade-bot@users.noreply.github.com'
-          $files = @('state.json', 'signals-futures.csv', 'signals-binary.csv') | Where-Object { Test-Path $_ }
+          $files = @('state.json', 'signals-futures.csv', 'signals-binary.csv', 'trades-closed.csv') | Where-Object { Test-Path $_ }
           if ($files) { foreach ($f in $files) { git add -- "$f" } }
           if (git diff --cached --quiet) {
             Write-Host 'Изменений нет'
