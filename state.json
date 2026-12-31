@@ -1,54 +1,19 @@
 {
   "Futures": {
-    "ARBUSDT": 1798704000000,
-    "MAGMAUSDT": 1798722000000,
-    "POPCATUSDT": 1798696800000,
-    "XRPUSDT": 1798704000000,
     "SUIUSDT": 1798728300000,
-    "ONDOUSDT": 1798722000000,
+    "DOGEUSDT": 1798728300000,
     "HYPEUSDT": 1798724700000,
+    "MAGMAUSDT": 1798722000000,
     "ZECUSDT": 1798720200000,
+    "ENAUSDT": 1798721100000,
     "NEARUSDT": 1798694100000,
-    "ENAUSDT": 1798721100000
+    "ONDOUSDT": 1798722000000,
+    "XRPUSDT": 1798704000000,
+    "ARBUSDT": 1798704000000,
+    "POPCATUSDT": 1798696800000
   },
   "Binary": {},
   "Open": [
-    {
-      "Symbol": "XRPUSDT",
-      "Side": "SHORT",
-      "Entry": 0.7629,
-      "Stop": 0.7678929124969097,
-      "Take": 0.7529141750061806,
-      "Time": 1798704000000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "ARBUSDT",
-      "Side": "SHORT",
-      "Entry": 0.09957,
-      "Stop": 0.10066541040580353,
-      "Take": 0.09737917918839296,
-      "Time": 1798704000000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "ZECUSDT",
-      "Side": "LONG",
-      "Entry": 1056.37,
-      "Stop": 1038.7095907661694,
-      "Take": 1091.6908184676606,
-      "Time": 1798720200000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "HYPEUSDT",
-      "Side": "LONG",
-      "Entry": 71.141,
-      "Stop": 70.52416870524013,
-      "Take": 72.37466258951976,
-      "Time": 1798724700000,
-      "Source": "Bitget fut"
-    },
     {
       "Symbol": "SUIUSDT",
       "Side": "SHORT",
@@ -57,15 +22,28 @@
       "Take": 0.5508299060703813,
       "Time": 1798728300000,
       "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "DOGEUSDT",
+      "Side": "SHORT",
+      "Entry": 0.04744,
+      "Stop": 0.04781685046033568,
+      "Take": 0.046686299079328655,
+      "Time": 1798728300000,
+      "Source": "Bitget fut"
     }
   ],
   "Day": {
     "Date": "2027-01-01",
-    "Signals": 1,
+    "Signals": 2,
     "Results": [
       -1,
       2.0,
-      2.0
+      2.0,
+      2.0,
+      2.0,
+      -1,
+      -1
     ]
   }
 }
