@@ -141,9 +141,28 @@ function Invoke-Telegram([string]$Token, [string]$Method, $Body) {
     }
 }
 
+function Get-ChatIds($Config) {
+    $list = @()
+    if ($Config.ChatIds) { $list += @($Config.ChatIds) }
+    if ($Config.ChatId) { $list += @($Config.ChatId) }
+    @($list | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ } | Select-Object -Unique)
+}
+
+function Send-Telegram([string]$Token, [string]$Text) {
+    foreach ($chat in (Get-ChatIds $config)) {
+        try {
+            Invoke-Telegram $Token 'sendMessage' @{ chat_id = $chat; text = $Text } | Out-Null
+        }
+        catch {
+            Write-Host "Telegram ($chat): не отправлено - $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
+}
+
 function Get-Config {
     if ($env:TELEGRAM_TOKEN -and $env:TELEGRAM_CHAT_ID) {
-        return [pscustomobject]@{ Token = $env:TELEGRAM_TOKEN.Trim(); ChatId = $env:TELEGRAM_CHAT_ID.Trim() }
+        $extra = if ($env:TELEGRAM_CHAT_IDS) { @($env:TELEGRAM_CHAT_IDS -split '[,;\s]+' | Where-Object { $_.Trim() }) } else { @() }
+        return [pscustomobject]@{ Token = $env:TELEGRAM_TOKEN.Trim(); ChatId = $env:TELEGRAM_CHAT_ID.Trim(); ChatIds = $extra }
     }
     if (Test-Path $ConfigPath) { return Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json }
 
@@ -160,7 +179,7 @@ function Get-Config {
     $chat = @($updates.result | Where-Object { $_.message.chat.type -eq 'private' })[-1].message.chat.id
     if (-not $chat) { throw 'Сообщение не найдено. Напиши боту и запусти start.bat ещё раз.' }
 
-    $config = [pscustomobject]@{ Token = $token; ChatId = $chat }
+    $config = [pscustomobject]@{ Token = $token; ChatId = $chat; ChatIds = @() }
     $config | ConvertTo-Json | Set-Content $ConfigPath -Encoding UTF8
     Write-Host 'Готово, настройка сохранена.' -ForegroundColor Green
     $config
@@ -196,7 +215,7 @@ if ($cloud -or -not $Once) {
     $config = Get-Config
     if (-not $cloud) {
         $text = "Бот запущен. Режим: $Mode. Источник: $($script:Sources -join ' → '). Пары: $($Symbols -join ', ').`nВсе сигналы проверяются каждые 5 минут: фьючерсы - по закрытой 15-минутной свече, бинарные - по 5-минутной."
-        Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
+        Send-Telegram $config.Token $text
     }
 }
 
@@ -294,7 +313,7 @@ function Send-DailySummary {
         $all = 0.0
         foreach ($k in $cohorts.Keys) { foreach ($r in @($cohorts[$k].Results)) { if ($null -ne $r) { $all += [double]$r } } }
         $text = "Сводка за $d (сигналы этого дня):`nСигналов: $($c.Signals)`nЗакрыто: $($res.Count) (тейк: $wins, стоп/минус: $loss)`nЕщё в работе: $inWork`nИтог: $([Math]::Round($sum, 2)) R`nВсего за всё время: $([Math]::Round($all, 2)) R"
-        Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
+        Send-Telegram $config.Token $text
         Write-Host "Сводка за $d отправлена: сигналов $($c.Signals), закрыто $($res.Count), итог $([Math]::Round($sum, 2)) R"
     }
     $lastSummary = $today
@@ -373,7 +392,7 @@ function Find-Signals-Futures {
 
             if ($config) {
                 $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита."
-                Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
+                Send-Telegram $config.Token $text
             }
         }
         catch {
@@ -410,7 +429,7 @@ function Find-Signals-Binary {
             if ($config) {
                 $until = (Get-Date).AddSeconds(300 - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() % 300).ToString('HH:mm')
                 $text = "$($s -replace 'USDT$', '/USD') (реальный график, $src): $arrow`nЭкспирация: до $until`nОткрывать сразу, позже чем через 30 секунд пропустить."
-                Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
+                Send-Telegram $config.Token $text
             }
         }
         catch {
