@@ -367,7 +367,7 @@ function Get-Market([string]$Symbol, [int]$Count15) {
         Ema     = Get-Ema $close15 20
         Rsi     = Get-Rsi $close15
         Atr     = Get-Atr $m15
-        Struct  = Get-StructureSeries $m15
+        Struct  = Get-StructureSeries $m15 2
         Res     = Get-NearestLevel $m15 1
         Sup     = Get-NearestLevel $m15 -1
         VolRatio = Get-VolumeRatio $m15
