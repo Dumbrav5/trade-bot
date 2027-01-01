@@ -1,22 +1,22 @@
 {
   "Futures": {
-    "NEARUSDT": 1798694100000,
-    "ARBUSDT": 1798812000000,
-    "LINKUSDT": 1798812900000,
-    "DOGEUSDT": 1798812900000,
-    "ZECUSDT": 1798771500000,
-    "ONDOUSDT": 1798812900000,
-    "ZROUSDT": 1798753500000,
-    "ADAUSDT": 1798763400000,
-    "LTCUSDT": 1798812900000,
-    "AVAXUSDT": 1798763400000,
-    "XRPUSDT": 1798812900000,
-    "HYPEUSDT": 1798770600000,
-    "MAGMAUSDT": 1798795800000,
-    "VIRTUALUSDT": 1798771500000,
-    "SUIUSDT": 1798764300000,
+    "ARBUSDT": 1798813800000,
     "POPCATUSDT": 1798696800000,
-    "ENAUSDT": 1798721100000
+    "SUIUSDT": 1798764300000,
+    "ONDOUSDT": 1798812900000,
+    "ADAUSDT": 1798763400000,
+    "MAGMAUSDT": 1798795800000,
+    "LTCUSDT": 1798813800000,
+    "LINKUSDT": 1798813800000,
+    "NEARUSDT": 1798694100000,
+    "ZROUSDT": 1798753500000,
+    "HYPEUSDT": 1798770600000,
+    "AVAXUSDT": 1798763400000,
+    "XRPUSDT": 1798813800000,
+    "VIRTUALUSDT": 1798813800000,
+    "DOGEUSDT": 1798813800000,
+    "ENAUSDT": 1798721100000,
+    "ZECUSDT": 1798771500000
   },
   "Binary": {},
   "Open": [
@@ -39,24 +39,35 @@
       "Source": "Bitget fut"
     },
     {
+      "Symbol": "DOGEUSDT",
+      "Side": "SHORT",
+      "Entry": 0.04622,
+      "Stop": 0.04648598860754778,
+      "Take": 0.04568802278490442,
+      "Time": 1798813800000,
+      "Source": "Bitget fut"
+    },
+    {
       "Symbol": "ARBUSDT",
       "Side": "SHORT",
-      "Entry": 0.09609,
-      "Stop": 0.0968574925436612,
-      "Take": 0.09455501491267758,
-      "Time": 1798812000000,
+      "Entry": 0.09543,
+      "Stop": 0.09629021040754461,
+      "Take": 0.09370957918491078,
+      "Time": 1798813800000,
+      "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "VIRTUALUSDT",
+      "Side": "SHORT",
+      "Entry": 0.2892,
+      "Stop": 0.29127322501188496,
+      "Take": 0.28505354997623006,
+      "Time": 1798813800000,
       "Source": "Bitget fut"
     }
   ],
   "Cohorts": {
-    "2027-01-02": {
-      "Signals": 1,
-      "Date": "2027-01-02",
-      "Results": []
-    },
     "2027-01-01": {
-      "Signals": 34,
-      "Date": "2027-01-01",
       "Results": [
         -1.0,
         2.0,
@@ -90,11 +101,11 @@
         -1.0,
         -1,
         -1
-      ]
+      ],
+      "Signals": 34,
+      "Date": "2027-01-01"
     },
     "2026-12-31": {
-      "Signals": 17,
-      "Date": "2026-12-31",
       "Results": [
         2.0,
         2.0,
@@ -113,7 +124,16 @@
         2.0,
         2.0,
         -1.0
-      ]
+      ],
+      "Signals": 17,
+      "Date": "2026-12-31"
+    },
+    "2027-01-02": {
+      "Results": [
+        2.0
+      ],
+      "Signals": 4,
+      "Date": "2027-01-02"
     }
   },
   "LastSummary": "2027-01-02"
