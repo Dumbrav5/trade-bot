@@ -8,7 +8,9 @@
     [double]$StopAtr = 1.5,
     [double]$RewardRisk = 2.0,
     [double]$CostPerSide = 0.00055,
-    [double]$Payout = 0.8
+    [double]$Payout = 0.8,
+    [double]$MinAtrPct = 0.15,
+    [double]$MaxSlipR = 0.2
 )
 
 $ErrorActionPreference = 'Stop'
@@ -371,12 +373,28 @@ function Find-Signals-Futures {
             $sentF[$s] = $c.Time
 
             $risk = $m.Atr[$i] * $StopAtr
+            $atrPct = if ($c.Close -gt 0) { $m.Atr[$i] / $c.Close * 100 } else { 0 }
+            if ($atrPct -lt $MinAtrPct) {
+                Write-Host ("{0}  ФЬЮЧЕРС  {1} [{2}] >>> {3} пропущен: волатильность мала, ATR {4:N2}% цены (нужно от {5:N2}%)" -f $time, $s, $src, $name, $atrPct, $MinAtrPct) -ForegroundColor DarkYellow
+                continue
+            }
             $color = if ($side -eq 1) { 'Green' } else { 'Red' }
             $stop = Format-Price ($c.Close - $side * $risk)
             $take = Format-Price ($c.Close + $side * $risk * $RewardRisk)
             $until = [DateTimeOffset]::FromUnixTimeMilliseconds($c.Time + 1800000).ToLocalTime().ToString('HH:mm')
             $lateMin = [Math]::Round(([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - ($c.Time + 1800000)) / 60000)
             $late = if ($lateMin -gt 1) { " (⚠ получено поздно: свеча закрылась $lateMin мин назад)" } else { '' }
+
+            $entry = [double]$c.Close
+            $slipR = 0.0
+            $nowPrice = Get-TickerPrice $s
+            if ($null -ne $nowPrice -and $risk -gt 0) { $slipR = $side * ($nowPrice - $entry) / $risk }
+            if ($slipR -gt $MaxSlipR) {
+                Write-Host ("{0}  ФЬЮЧЕРС  {1} [{2}] >>> {3} пропущен: цена уже ушла на {4:N2}R от входа ({5})" -f $time, $s, $src, $name, $slipR, (Format-Price $nowPrice)) -ForegroundColor DarkYellow
+                continue
+            }
+
+            $slip = if ($slipR -gt 0.05) { "`nПроверь цену: с момента закрытия свечи ушла на $([Math]::Round($slipR, 2))R, вход хуже расчётного (сейчас $(Format-Price $nowPrice))." } else { '' }
 
             Write-Host "$time  ФЬЮЧЕРС  $s [$src] >>> $name  вход $(Format-Price $c.Close)  стоп $stop  тейк $take  актуален до $until$late" -ForegroundColor $color
             try { [Console]::Beep(1000, 400) } catch { }
@@ -392,12 +410,14 @@ function Find-Signals-Futures {
 
             if ($config) {
                 $rsiNow = [Math]::Round([double]$m.Rsi[$i])
+                $emaNow = Format-Price $m.Ema[$i]
                 $why = if ($side -eq 1) {
                     "Тренды 1h и 4h — вверх (EMA50 выше EMA200). На 15m откат к EMA20: свеча закрылась выше неё и выше максимума предыдущей свечи. RSI $rsiNow (зона 45-65)."
                 } else {
                     "Тренды 1h и 4h — вниз (EMA50 ниже EMA200). На 15m откат к EMA20: свеча закрылась ниже неё и ниже минимума предыдущей свечи. RSI $rsiNow (зона 35-55)."
                 }
-                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop ($StopAtr ATR)`nТейк: $take ($RewardRisk R)`nПочему: $why`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита."
+                $cancel = if ($side -eq 1) { "Отмена идеи: если 15m свеча закроется ниже EMA20 ($emaNow)." } else { "Отмена идеи: если 15m свеча закроется выше EMA20 ($emaNow)." }
+                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop ($StopAtr ATR, риск $([Math]::Round($risk / $c.Close * 100, 2))% цены)`nТейк: $take ($RewardRisk R)`nПочему: $why`n$cancel$slip`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита."
                 Send-Telegram $config.Token $text
             }
         }
