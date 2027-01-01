@@ -238,6 +238,20 @@ function Get-Atr($Candles, [int]$Period = 14) {
     , $out
 }
 
+function Get-TickerPrice([string]$Symbol) {
+    try {
+        $r = Invoke-Bitget "https://api.bitget.com/api/v2/mix/market/ticker?symbol=$Symbol&productType=usdt-futures"
+        if ($r.data -and $r.data[0].lastPr) { return [double]$r.data[0].lastPr }
+    }
+    catch { }
+    try {
+        $r = Invoke-Mexc "https://api.mexc.com/api/v3/ticker/price?symbol=$Symbol"
+        if ($r.price) { return [double]$r.price }
+    }
+    catch { }
+    return $null
+}
+
 function Get-Market([string]$Symbol, [int]$Count15) {
     $m15 = Get-Candles $Symbol 'linear' '15' $Count15
     $srcMain = $script:LastSource[$Symbol]
