@@ -417,7 +417,9 @@ function Find-Signals-Futures {
                     "Тренды 1h и 4h — вниз (EMA50 ниже EMA200). На 15m откат к EMA20: свеча закрылась ниже неё и ниже минимума предыдущей свечи. RSI $rsiNow (зона 35-55)."
                 }
                 $cancel = if ($side -eq 1) { "Отмена идеи: если 15m свеча закроется ниже EMA20 ($emaNow)." } else { "Отмена идеи: если 15m свеча закроется выше EMA20 ($emaNow)." }
-                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop ($StopAtr ATR, риск $([Math]::Round($risk / $c.Close * 100, 2))% цены)`nТейк: $take ($RewardRisk R)`nПочему: $why`n$cancel$slip`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита."
+                $badge = if ($side -eq 1) { '🟢 LONG' } else { '🔴 SHORT' }
+                $bar = if ($side -eq 1) { '🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩' } else { '🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥' }
+                $text = "$bar`n$badge · $s фьючерс ($src)`nВход: $(Format-Price $c.Close)`nСтоп: $stop ($StopAtr ATR, риск $([Math]::Round($risk / $c.Close * 100, 2))% цены)`nТейк: $take ($RewardRisk R)`nПочему: $why`n$cancel$slip`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита.`n$bar"
                 Send-Telegram $config.Token $text
             }
         }
