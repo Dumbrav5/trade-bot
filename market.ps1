@@ -72,6 +72,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
                         High       = [double]$r[2]
                         Low        = [double]$r[3]
                         Close      = [double]$r[4]
+                        Volume     = [double]$r[5]
                     }
                 }
             }
@@ -92,6 +93,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
                         High       = [double]$r[2]
                         Low        = [double]$r[3]
                         Close      = [double]$r[4]
+                        Volume     = [double]$r[5]
                     }
                 }
             }
@@ -115,6 +117,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
                         High       = [double]$r[2]
                         Low        = [double]$r[3]
                         Close      = [double]$r[4]
+                        Volume     = [double]$r[5]
                     }
                 }
             }
@@ -137,6 +140,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
                         High       = [double]$r[2]
                         Low        = [double]$r[3]
                         Close      = [double]$r[4]
+                        Volume     = [double]$r[5]
                     }
                 }
             }
@@ -201,6 +205,72 @@ function Get-Binary-Candles([string]$Symbol, [string]$Interval, [int]$Count) {
         }
     }
     return Get-Candles $Symbol 'linear' $Interval $Count
+}
+
+function Get-StructureSeries($Candles, [int]$Pivot = 3) {
+    $n = $Candles.Length
+    $out = New-Object int[] $n
+    if ($n -lt 40) { return , $out }
+    $isH = New-Object bool[] $n
+    $isL = New-Object bool[] $n
+    for ($i = $Pivot; $i -lt $n - $Pivot; $i++) {
+        $h = [double]$Candles[$i].High; $l = [double]$Candles[$i].Low
+        $okH = $true; $okL = $true
+        for ($k = $i - $Pivot; $k -le $i + $Pivot; $k++) {
+            if ($k -eq $i) { continue }
+            if ($Candles[$k].High -gt $h) { $okH = $false }
+            if ($Candles[$k].Low -lt $l) { $okL = $false }
+        }
+        if ($okH) { $isH[$i] = $true }
+        if ($okL) { $isL[$i] = $true }
+    }
+    $hi1 = $null; $hi2 = $null; $lo1 = $null; $lo2 = $null
+    for ($i = 0; $i -lt $n; $i++) {
+        $j = $i - $Pivot
+        if ($j -ge $Pivot -and $j -lt $n - $Pivot) {
+            if ($isH[$j]) { $hi2 = $hi1; $hi1 = [double]$Candles[$j].High }
+            if ($isL[$j]) { $lo2 = $lo1; $lo1 = [double]$Candles[$j].Low }
+        }
+        if ($null -ne $hi1 -and $null -ne $hi2 -and $null -ne $lo1 -and $null -ne $lo2) {
+            if ($hi1 -gt $hi2 -and $lo1 -gt $lo2) { $out[$i] = 1 }
+            elseif ($hi1 -lt $hi2 -and $lo1 -lt $lo2) { $out[$i] = -1 }
+        }
+    }
+    , $out
+}
+
+function Get-NearestLevel($Candles, [int]$Dir) {
+    $n = $Candles.Length
+    $last = [double]$Candles[$n - 1].Close
+    $look = [Math]::Min($n, 240)
+    $level = $null
+    for ($i = $n - $look; $i -lt $n - 2; $i++) {
+        $h = [double]$Candles[$i].High
+        $l = [double]$Candles[$i].Low
+        $isH = $true; $isL = $true
+        for ($k = [Math]::Max(0, $i - 3); $k -le [Math]::Min($n - 1, $i + 3); $k++) {
+            if ($k -eq $i) { continue }
+            if ($Candles[$k].High -gt $h) { $isH = $false }
+            if ($Candles[$k].Low -lt $l) { $isL = $false }
+        }
+        if ($Dir -eq 1 -and $isH -and $h -gt $last) {
+            if ($null -eq $level -or $h -lt $level) { $level = $h }
+        }
+        if ($Dir -eq -1 -and $isL -and $l -lt $last) {
+            if ($null -eq $level -or $l -gt $level) { $level = $l }
+        }
+    }
+    return $level
+}
+
+function Get-VolumeRatio($Candles, [int]$Period = 20) {
+    $n = $Candles.Length
+    if ($n -lt $Period + 2) { return 1.0 }
+    $sum = 0.0
+    for ($i = $n - 1 - $Period; $i -lt $n - 1; $i++) { $sum += [double]$Candles[$i].Volume }
+    $avg = $sum / $Period
+    if ($avg -le 0) { return 1.0 }
+    return [Math]::Round([double]$Candles[$n - 1].Volume / $avg, 2)
 }
 
 function Get-Ema([double[]]$Values, [int]$Period) {
@@ -297,5 +367,9 @@ function Get-Market([string]$Symbol, [int]$Count15) {
         Ema     = Get-Ema $close15 20
         Rsi     = Get-Rsi $close15
         Atr     = Get-Atr $m15
+        Struct  = Get-StructureSeries $m15
+        Res     = Get-NearestLevel $m15 1
+        Sup     = Get-NearestLevel $m15 -1
+        VolRatio = Get-VolumeRatio $m15
     }
 }
