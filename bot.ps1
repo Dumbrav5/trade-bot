@@ -203,7 +203,8 @@ if ($cloud -or -not $Once) {
 $sentF = @{}
 $sentB = @{}
 $openSignals = New-Object System.Collections.ArrayList
-$dayStats = @{ Date = ''; Signals = 0 }
+$cohorts = @{}
+$lastSummary = ''
 $closedPath = Join-Path $PSScriptRoot 'trades-closed.csv'
 if ($cloud -and -not $Backtest -and (Test-Path $StatePath)) {
     try {
@@ -211,11 +212,22 @@ if ($cloud -and -not $Backtest -and (Test-Path $StatePath)) {
         foreach ($p in $prev.Futures.PSObject.Properties) { $sentF[$p.Name] = [long]$p.Value }
         foreach ($p in $prev.Binary.PSObject.Properties) { $sentB[$p.Name] = [long]$p.Value }
         foreach ($o in @($prev.Open)) { if ($o) { [void]$openSignals.Add($o) } }
-        if ($prev.Day) { $dayStats.Date = [string]$prev.Day.Date; $dayStats.Signals = [int]$prev.Day.Signals; $dayStats.Results = @($prev.Day.Results) }
+        if ($prev.Cohorts) {
+            foreach ($p in $prev.Cohorts.PSObject.Properties) {
+                $v = $p.Value
+                $cohorts[$p.Name] = @{ Date = $p.Name; Signals = [int]$v.Signals; Results = @($v.Results | Where-Object { $null -ne $_ }) }
+            }
+        }
+        if ($prev.LastSummary) { $lastSummary = [string]$prev.LastSummary }
     }
     catch {
         Write-Host "state.json не прочитан, начинаю с чистого состояния: $($_.Exception.Message)" -ForegroundColor Yellow
     }
+}
+
+function Get-Cohort([string]$Date) {
+    if (-not $cohorts.ContainsKey($Date)) { $cohorts[$Date] = @{ Date = $Date; Signals = 0; Results = @() } }
+    $cohorts[$Date]
 }
 
 function Close-OpenSignals {
@@ -250,7 +262,9 @@ function Close-OpenSignals {
                 $ts = [DateTimeOffset]::FromUnixTimeMilliseconds($result.Time).ToLocalTime().ToString('dd.MM HH:mm')
                 $closed += [pscustomobject]@{ Time = $ts; Symbol = $o.Symbol; Side = $o.Side; Entry = $o.Entry; Stop = $o.Stop; Take = $o.Take; Result = $result.Res; R = $result.R }
                 [void]$openSignals.Remove($o)
-                $dayStats.Results = @($dayStats.Results) + $result.R
+                $entryDate = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$o.Time).ToLocalTime().ToString('yyyy-MM-dd')
+                $coh = Get-Cohort $entryDate
+                $coh.Results = @($coh.Results) + $result.R
             }
         }
         catch {
@@ -266,20 +280,24 @@ function Close-OpenSignals {
 
 function Send-DailySummary {
     $today = [DateTimeOffset]::UtcNow.ToLocalTime().ToString('yyyy-MM-dd')
-    if ($dayStats.Date -ne $today) {
-        if ($dayStats.Date -and $config) {
-            $res = @($dayStats.Results | Where-Object { $null -ne $_ })
-            $wins = @($res | Where-Object { $_ -gt 0 }).Count
-            $loss = @($res | Where-Object { $_ -lt 0 }).Count
-            $sum = 0.0; foreach ($r in $res) { $sum += [double]$r }
-            $text = "Сводка за $($dayStats.Date):`nСигналов: $($dayStats.Signals)`nЗакрыто: $($res.Count) (тейк: $wins, стоп/минус: $loss)`nИтог: $([Math]::Round($sum, 2)) R"
-            Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
-            Write-Host "Сводка за $($dayStats.Date) отправлена: сигналов $($dayStats.Signals), итог $([Math]::Round($sum, 2)) R"
-        }
-        $dayStats.Date = $today
-        $dayStats.Signals = 0
-        $dayStats.Results = @()
+    if ($lastSummary -eq $today) { return }
+    $dates = @($cohorts.Keys | Where-Object { $_ -lt $today } | Sort-Object)
+    if ($dates.Count -eq 0) { $lastSummary = $today; return }
+    $d = $dates[-1]
+    $c = $cohorts[$d]
+    if ($config) {
+        $res = @($c.Results | Where-Object { $null -ne $_ })
+        $wins = @($res | Where-Object { $_ -gt 0 }).Count
+        $loss = @($res | Where-Object { $_ -lt 0 }).Count
+        $sum = 0.0; foreach ($r in $res) { $sum += [double]$r }
+        $inWork = @($openSignals | Where-Object { [DateTimeOffset]::FromUnixTimeMilliseconds([long]$_.Time).ToLocalTime().ToString('yyyy-MM-dd') -eq $d }).Count
+        $all = 0.0
+        foreach ($k in $cohorts.Keys) { foreach ($r in @($cohorts[$k].Results)) { if ($null -ne $r) { $all += [double]$r } } }
+        $text = "Сводка за $d (сигналы этого дня):`nСигналов: $($c.Signals)`nЗакрыто: $($res.Count) (тейк: $wins, стоп/минус: $loss)`nЕщё в работе: $inWork`nИтог: $([Math]::Round($sum, 2)) R`nВсего за всё время: $([Math]::Round($all, 2)) R"
+        Invoke-Telegram $config.Token 'sendMessage' @{ chat_id = $config.ChatId; text = $text } | Out-Null
+        Write-Host "Сводка за $d отправлена: сигналов $($c.Signals), закрыто $($res.Count), итог $([Math]::Round($sum, 2)) R"
     }
+    $lastSummary = $today
 }
 
 function Get-Markets-Parallel {
@@ -349,7 +367,8 @@ function Find-Signals-Futures {
 
             if ($cloud) {
                 [void]$openSignals.Add([pscustomobject]@{ Symbol = $s; Side = $name; Entry = [double]$c.Close; Stop = [double]($c.Close - $side * $risk); Take = [double]($c.Close + $side * $risk * $RewardRisk); Time = [long]$c.Time; Source = $src })
-                $dayStats.Signals = [int]$dayStats.Signals + 1
+                $coh = Get-Cohort ([DateTimeOffset]::FromUnixTimeMilliseconds([long]$c.Time).ToLocalTime().ToString('yyyy-MM-dd'))
+                $coh.Signals = [int]$coh.Signals + 1
             }
 
             if ($config) {
@@ -408,7 +427,7 @@ while ($true) {
     if ($cloud) {
         Send-DailySummary
         try {
-            [pscustomobject]@{ Futures = $sentF; Binary = $sentB; Open = @($openSignals); Day = $dayStats } | ConvertTo-Json -Depth 8 | Set-Content $StatePath -Encoding UTF8
+            [pscustomobject]@{ Futures = $sentF; Binary = $sentB; Open = @($openSignals); Cohorts = $cohorts; LastSummary = $lastSummary } | ConvertTo-Json -Depth 8 | Set-Content $StatePath -Encoding UTF8
         }
         catch {
             Write-Host "state.json не сохранён: $($_.Exception.Message)" -ForegroundColor Yellow
