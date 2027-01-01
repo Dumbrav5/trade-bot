@@ -23,9 +23,11 @@ $StatePath = Join-Path $PSScriptRoot 'state.json'
 . (Join-Path $PSScriptRoot 'market.ps1')
 $script:Sources = switch ($Exchange) { 'Bybit' { @('Bybit') } 'Binance' { @('Binance') } default { @('Bybit', 'Binance') } }
 
-function Get-Signal-Futures($M, [int]$i) {
+function Get-Signal-Futures($M, [int]$i, [double]$MinVol = 0, [double]$MinAtr = 0) {
     $c = $M.Candles[$i]; $p = $M.Candles[$i - 1]
     $ema = $M.Ema[$i]; $rsi = $M.Rsi[$i]
+    if ($MinAtr -gt 0 -and $c.Close -gt 0 -and ($M.Atr[$i] / $c.Close * 100) -lt $MinAtr) { return 0 }
+    if ($MinVol -gt 0 -and [double]$M.VolRatioSeries[$i] -lt $MinVol) { return 0 }
 
     if ($M.Trend[$i] -eq 1 -and $M.Trend4[$i] -eq 1 -and $M.Struct[$i] -ne -1 -and ($c.Low -le $ema -or $p.Low -le $M.Ema[$i - 1]) -and
         $c.Close -gt $ema -and $c.Close -gt $c.Open -and $c.Close -gt $p.High -and
@@ -67,7 +69,7 @@ function Invoke-Backtest-Futures([string]$Symbol) {
     $i = [Math]::Max(200, $c.Length - $Days * 96)
 
     while ($i -lt $c.Length - 1) {
-        $side = Get-Signal-Futures $m $i
+        $side = Get-Signal-Futures $m $i $MinVolRatio $MinAtrPct
         if ($side -eq 0) { $i++; continue }
 
         $entry = $c[$i + 1].Open
@@ -265,28 +267,31 @@ function Close-OpenSignals {
             foreach ($k in $c) {
                 if ($k.Time -le [long]$o.Time) { continue }
                 if ($side -eq 1) {
-                    if ($k.Low -le $o.Stop) { $result = @{ Res = 'стоп'; R = -1; Time = $k.Time }; break }
-                    if ($k.High -ge $o.Take) { $result = @{ Res = 'тейк'; R = $takeR; Time = $k.Time }; break }
+                    if ($k.Low -le $o.Stop) { $result = @{ Res = 'стоп'; R = -1; Time = $k.Time; Px = [double]$o.Stop }; break }
+                    if ($k.High -ge $o.Take) { $result = @{ Res = 'тейк'; R = $takeR; Time = $k.Time; Px = [double]$o.Take }; break }
                 }
                 else {
-                    if ($k.High -ge $o.Stop) { $result = @{ Res = 'стоп'; R = -1; Time = $k.Time }; break }
-                    if ($k.Low -le $o.Take) { $result = @{ Res = 'тейк'; R = $takeR; Time = $k.Time }; break }
+                    if ($k.High -ge $o.Stop) { $result = @{ Res = 'стоп'; R = -1; Time = $k.Time; Px = [double]$o.Stop }; break }
+                    if ($k.Low -le $o.Take) { $result = @{ Res = 'тейк'; R = $takeR; Time = $k.Time; Px = [double]$o.Take }; break }
                 }
             }
             if (-not $result) {
                 if ($c.Length -gt 0 -and [long]$c[-1].Close_Time -gt [long]$o.Time + 90000000) {
                     $entry = [double]$o.Entry
                     $pnl = if ($side -eq 1) { ([double]$c[-1].Close - $entry) / ($entry - [double]$o.Stop) } else { ($entry - [double]$c[-1].Close) / ([double]$o.Stop - $entry) }
-                    $result = @{ Res = 'истёк'; R = [Math]::Round($pnl, 2); Time = [long]$c[-1].Close_Time }
+                    $result = @{ Res = 'истёк'; R = [Math]::Round($pnl, 2); Time = [long]$c[-1].Close_Time; Px = [double]$c[-1].Close }
                 }
             }
             if ($result) {
+                $netR = [double]$result.R
+                if ($riskUnit -gt 0) { $netR = $netR - ([double]$o.Entry + [double]$result.Px) * $CostPerSide / $riskUnit }
+                $netR = [Math]::Round($netR, 2)
                 $ts = [DateTimeOffset]::FromUnixTimeMilliseconds($result.Time).ToLocalTime().ToString('dd.MM HH:mm')
-                $closed += [pscustomobject]@{ Time = $ts; Symbol = $o.Symbol; Side = $o.Side; Entry = $o.Entry; Stop = $o.Stop; Take = $o.Take; Result = $result.Res; R = $result.R }
+                $closed += [pscustomobject]@{ Time = $ts; Symbol = $o.Symbol; Side = $o.Side; Entry = $o.Entry; Stop = $o.Stop; Take = $o.Take; Result = $result.Res; R = $netR }
                 [void]$openSignals.Remove($o)
                 $entryDate = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$o.Time).ToLocalTime().ToString('yyyy-MM-dd')
                 $coh = Get-Cohort $entryDate
-                $coh.Results = @($coh.Results) + $result.R
+                $coh.Results = @($coh.Results) + $netR
             }
         }
         catch {
@@ -365,7 +370,7 @@ function Find-Signals-Futures {
             if ($sentF[$s] -eq $c.Time) { continue }
 
             $name = if ($side -eq 1) { 'LONG' } else { 'SHORT' }
-            $busy = @($openSignals | Where-Object { $_.Symbol -eq $s -and $_.Side -eq $name })
+            $busy = @($openSignals | Where-Object { $_.Symbol -eq $s })
             if ($busy.Count -gt 0) {
                 $busyText = ($busy | ForEach-Object { "$($_.Side) с $([DateTimeOffset]::FromUnixTimeMilliseconds([long]$_.Time).ToLocalTime().ToString('HH:mm'))" }) -join ', '
                 Write-Host ("{0}  ФЬЮЧЕРС  {1} [{2}] >>> {3} пропущен: по паре уже открыт сигнал ({4})" -f $time, $s, $src, $name, $busyText) -ForegroundColor DarkYellow
