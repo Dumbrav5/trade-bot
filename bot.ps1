@@ -10,7 +10,8 @@
     [double]$CostPerSide = 0.00055,
     [double]$Payout = 0.8,
     [double]$MinAtrPct = 0.15,
-    [double]$MaxSlipR = 0.2
+    [double]$MaxSlipR = 0.2,
+    [double]$MinVolRatio = 1.0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,11 +27,11 @@ function Get-Signal-Futures($M, [int]$i) {
     $c = $M.Candles[$i]; $p = $M.Candles[$i - 1]
     $ema = $M.Ema[$i]; $rsi = $M.Rsi[$i]
 
-    if ($M.Trend[$i] -eq 1 -and $M.Trend4[$i] -eq 1 -and ($c.Low -le $ema -or $p.Low -le $M.Ema[$i - 1]) -and
+    if ($M.Trend[$i] -eq 1 -and $M.Trend4[$i] -eq 1 -and $M.Struct[$i] -eq 1 -and ($c.Low -le $ema -or $p.Low -le $M.Ema[$i - 1]) -and
         $c.Close -gt $ema -and $c.Close -gt $c.Open -and $c.Close -gt $p.High -and
         $rsi -ge 45 -and $rsi -le 65) { return 1 }
 
-    if ($M.Trend[$i] -eq -1 -and $M.Trend4[$i] -eq -1 -and ($c.High -ge $ema -or $p.High -ge $M.Ema[$i - 1]) -and
+    if ($M.Trend[$i] -eq -1 -and $M.Trend4[$i] -eq -1 -and $M.Struct[$i] -eq -1 -and ($c.High -ge $ema -or $p.High -ge $M.Ema[$i - 1]) -and
         $c.Close -lt $ema -and $c.Close -lt $c.Open -and $c.Close -lt $p.Low -and
         $rsi -ge 35 -and $rsi -le 55) { return -1 }
 
@@ -378,6 +379,14 @@ function Find-Signals-Futures {
                 Write-Host ("{0}  ФЬЮЧЕРС  {1} [{2}] >>> {3} пропущен: волатильность мала, ATR {4:N2}% цены (нужно от {5:N2}%)" -f $time, $s, $src, $name, $atrPct, $MinAtrPct) -ForegroundColor DarkYellow
                 continue
             }
+            $volRatio = [double]$m.VolRatio
+            if ($volRatio -lt $MinVolRatio) {
+                Write-Host ("{0}  ФЬЮЧЕРС  {1} [{2}] >>> {3} пропущен: объём слабый, {4:N2}× от среднего (нужно от {5:N2})" -f $time, $s, $src, $name, $volRatio, $MinVolRatio) -ForegroundColor DarkYellow
+                continue
+            }
+            $levelText = ''
+            if ($side -eq 1 -and $null -ne $m.Res) { $levelText = "Уровень сопротивления рядом: $(Format-Price $m.Res)." }
+            if ($side -eq -1 -and $null -ne $m.Sup) { $levelText = "Уровень поддержки рядом: $(Format-Price $m.Sup)." }
             $color = if ($side -eq 1) { 'Green' } else { 'Red' }
             $stop = Format-Price ($c.Close - $side * $risk)
             $take = Format-Price ($c.Close + $side * $risk * $RewardRisk)
@@ -412,14 +421,18 @@ function Find-Signals-Futures {
                 $rsiNow = [Math]::Round([double]$m.Rsi[$i])
                 $emaNow = Format-Price $m.Ema[$i]
                 $why = if ($side -eq 1) {
-                    "Тренды 1h и 4h — вверх (EMA50 выше EMA200). На 15m откат к EMA20: свеча закрылась выше неё и выше максимума предыдущей свечи. RSI $rsiNow (зона 45-65)."
+                    "Тренды 1h и 4h — вверх (EMA50 выше EMA200), структура рынка восходящая (HH/HL). На 15m откат к EMA20: свеча закрылась выше неё и выше максимума предыдущей свечи. RSI $rsiNow (зона 45-65)."
                 } else {
-                    "Тренды 1h и 4h — вниз (EMA50 ниже EMA200). На 15m откат к EMA20: свеча закрылась ниже неё и ниже минимума предыдущей свечи. RSI $rsiNow (зона 35-55)."
+                    "Тренды 1h и 4h — вниз (EMA50 ниже EMA200), структура рынка нисходящая (LH/LL). На 15m откат к EMA20: свеча закрылась ниже неё и ниже минимума предыдущей свечи. RSI $rsiNow (зона 35-55)."
                 }
                 $cancel = if ($side -eq 1) { "Отмена идеи: если 15m свеча закроется ниже EMA20 ($emaNow)." } else { "Отмена идеи: если 15m свеча закроется выше EMA20 ($emaNow)." }
                 $badge = if ($side -eq 1) { '🟢 LONG' } else { '🔴 SHORT' }
                 $bar = if ($side -eq 1) { '🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩' } else { '🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥' }
-                $text = "$bar`n$badge · $s фьючерс ($src)`nВход: $(Format-Price $c.Close)`nСтоп: $stop ($StopAtr ATR, риск $([Math]::Round($risk / $c.Close * 100, 2))% цены)`nТейк: $take ($RewardRisk R)`nПочему: $why`n$cancel$slip`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита.`n$bar"
+                $extra = @()
+                if ($levelText) { $extra += $levelText }
+                $extra += "Объём: $([Math]::Round($volRatio, 2))× от среднего за 20 свечей."
+                $extraText = ($extra -join "`n")
+                $text = "$bar`n$badge · $s фьючерс ($src)`nВход: $(Format-Price $c.Close)`nСтоп: $stop ($StopAtr ATR, риск $([Math]::Round($risk / $c.Close * 100, 2))% цены)`nТейк: $take ($RewardRisk R)`nПочему: $why`n$extraText`n$cancel$slip`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита.`n$bar"
                 Send-Telegram $config.Token $text
             }
         }
