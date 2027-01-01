@@ -1,22 +1,22 @@
 {
   "Futures": {
-    "AVAXUSDT": 1798763400000,
-    "ENAUSDT": 1798721100000,
-    "MAGMAUSDT": 1798795800000,
-    "ARBUSDT": 1798758000000,
-    "VIRTUALUSDT": 1798771500000,
-    "SUIUSDT": 1798764300000,
-    "POPCATUSDT": 1798696800000,
     "ZROUSDT": 1798753500000,
-    "HYPEUSDT": 1798770600000,
+    "ENAUSDT": 1798721100000,
+    "SUIUSDT": 1798764300000,
     "ZECUSDT": 1798771500000,
-    "XRPUSDT": 1798776000000,
-    "ONDOUSDT": 1798805700000,
-    "LINKUSDT": 1798758000000,
-    "DOGEUSDT": 1798805700000,
-    "NEARUSDT": 1798694100000,
     "ADAUSDT": 1798763400000,
-    "LTCUSDT": 1798787700000
+    "XRPUSDT": 1798776000000,
+    "ARBUSDT": 1798812000000,
+    "LTCUSDT": 1798787700000,
+    "AVAXUSDT": 1798763400000,
+    "LINKUSDT": 1798758000000,
+    "VIRTUALUSDT": 1798771500000,
+    "DOGEUSDT": 1798805700000,
+    "MAGMAUSDT": 1798795800000,
+    "HYPEUSDT": 1798770600000,
+    "NEARUSDT": 1798694100000,
+    "POPCATUSDT": 1798696800000,
+    "ONDOUSDT": 1798805700000
   },
   "Binary": {},
   "Open": [
@@ -37,10 +37,20 @@
       "Take": 3.747614662587524,
       "Time": 1798795800000,
       "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "ARBUSDT",
+      "Side": "SHORT",
+      "Entry": 0.09609,
+      "Stop": 0.0968574925436612,
+      "Take": 0.09455501491267758,
+      "Time": 1798812000000,
+      "Source": "Bitget fut"
     }
   ],
   "Cohorts": {
     "2027-01-01": {
+      "Date": "2027-01-01",
       "Results": [
         -1.0,
         2.0,
@@ -75,10 +85,10 @@
         -1,
         -1
       ],
-      "Signals": 34,
-      "Date": "2027-01-01"
+      "Signals": 34
     },
     "2026-12-31": {
+      "Date": "2026-12-31",
       "Results": [
         2.0,
         2.0,
@@ -98,9 +108,13 @@
         2.0,
         -1.0
       ],
-      "Signals": 17,
-      "Date": "2026-12-31"
+      "Signals": 17
+    },
+    "2027-01-02": {
+      "Date": "2027-01-02",
+      "Results": [],
+      "Signals": 1
     }
   },
-  "LastSummary": "2027-01-01"
+  "LastSummary": "2027-01-02"
 }
