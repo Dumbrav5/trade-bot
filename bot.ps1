@@ -276,7 +276,7 @@ function Close-OpenSignals {
                 }
             }
             if (-not $result) {
-                if ($c.Length -gt 0 -and [long]$c[-1].Close_Time -gt [long]$o.Time + 90000000) {
+                if ($c.Length -gt 0 -and [long]$c[-1].Close_Time -gt [long]$o.Time + 86400000) {
                     $entry = [double]$o.Entry
                     $pnl = if ($side -eq 1) { ([double]$c[-1].Close - $entry) / ($entry - [double]$o.Stop) } else { ($entry - [double]$c[-1].Close) / ([double]$o.Stop - $entry) }
                     $result = @{ Res = 'истёк'; R = [Math]::Round($pnl, 2); Time = [long]$c[-1].Close_Time; Px = [double]$c[-1].Close }
