@@ -97,7 +97,7 @@ function Get-CandlesFrom([string]$Source, [string]$Symbol, [string]$Market, [str
             }
         }
         elseif ($Source -eq 'Bitget') {
-            $gr = @{ '5' = '5m'; '15' = '15m'; '60' = '1H' }[$Interval]
+            $gr = @{ '5' = '5m'; '15' = '15m'; '60' = '1H'; '240' = '4H' }[$Interval]
             $url = "https://api.bitget.com/api/v2/mix/market/candles?symbol=$Symbol&granularity=$gr&limit=$lim&productType=usdt-futures"
             if ($all.Count -gt 0) { $url += "&endTime=$end" }
             $resp = Invoke-Bitget $url
@@ -256,7 +256,11 @@ function Get-Market([string]$Symbol, [int]$Count15) {
     $m15 = Get-Candles $Symbol 'linear' '15' $Count15
     $srcMain = $script:LastSource[$Symbol]
     $h1 = Get-Candles $Symbol 'linear' '60' ([int]($Count15 / 4) + 600)
-    $h4 = Get-Candles $Symbol 'spot' '240' ([int]($Count15 / 16) + 600)
+    $h4 = $null
+    try { $h4 = Get-Candles $Symbol 'spot' '240' ([int]($Count15 / 16) + 600) }
+    catch {
+        $h4 = Get-CandlesFrom 'Bitget' $Symbol 'linear' '240' ([int]($Count15 / 16) + 600)
+    }
     if ($m15.Length -lt 250 -or $h1.Length -lt 250 -or $h4.Length -lt 250) { throw "Мало данных по $Symbol" }
 
     $close15 = [double[]]$m15.Close
