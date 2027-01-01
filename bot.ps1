@@ -1,5 +1,5 @@
 ﻿param(
-    [string[]]$Symbols = @('BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'INJUSDT', 'AAVEUSDT', 'NEARUSDT', 'ZROUSDT', 'ZECUSDT', 'HYPEUSDT', 'ENAUSDT', 'SUIUSDT', 'ADAUSDT', 'ONDOUSDT', 'LINKUSDT', 'LTCUSDT', 'ARBUSDT', 'AVAXUSDT', 'MAGMAUSDT', 'PENGUUSDT', 'WIFUSDT', 'VIRTUALUSDT', 'POPCATUSDT'),
+    [string[]]$Symbols = @('BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'INJUSDT', 'AAVEUSDT', 'NEARUSDT', 'ZROUSDT', 'ZECUSDT', 'HYPEUSDT', 'ENAUSDT', 'SUIUSDT', 'ADAUSDT', 'ONDOUSDT', 'LINKUSDT', 'LTCUSDT', 'ARBUSDT', 'AVAXUSDT', 'MAGMAUSDT', 'PENGUUSDT', 'WIFUSDT', 'VIRTUALUSDT', 'POPCATUSDT', 'BANUSDT'),
     [ValidateSet('Futures', 'Binary', 'Both')][string]$Mode = 'Both',
     [ValidateSet('Auto', 'Bybit', 'Binance')][string]$Exchange = 'Auto',
     [switch]$Backtest,
