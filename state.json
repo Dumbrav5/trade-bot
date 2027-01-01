@@ -1,22 +1,22 @@
 {
   "Futures": {
-    "ZROUSDT": 1798753500000,
+    "HYPEUSDT": 1798770600000,
+    "POPCATUSDT": 1798696800000,
+    "NEARUSDT": 1798694100000,
+    "AVAXUSDT": 1798763400000,
     "ADAUSDT": 1798763400000,
-    "MAGMAUSDT": 1798776000000,
+    "ENAUSDT": 1798721100000,
+    "ARBUSDT": 1798758000000,
+    "MAGMAUSDT": 1798795800000,
+    "ONDOUSDT": 1798792200000,
     "LINKUSDT": 1798758000000,
     "SUIUSDT": 1798764300000,
-    "HYPEUSDT": 1798770600000,
+    "ZROUSDT": 1798753500000,
     "VIRTUALUSDT": 1798771500000,
-    "ONDOUSDT": 1798792200000,
     "DOGEUSDT": 1798758000000,
-    "XRPUSDT": 1798776000000,
     "ZECUSDT": 1798771500000,
-    "AVAXUSDT": 1798763400000,
-    "POPCATUSDT": 1798696800000,
-    "ARBUSDT": 1798758000000,
-    "LTCUSDT": 1798787700000,
-    "NEARUSDT": 1798694100000,
-    "ENAUSDT": 1798721100000
+    "XRPUSDT": 1798776000000,
+    "LTCUSDT": 1798787700000
   },
   "Binary": {},
   "Open": [
@@ -64,10 +64,18 @@
       "Take": 0.13555140084045608,
       "Time": 1798792200000,
       "Source": "Bitget fut"
+    },
+    {
+      "Symbol": "MAGMAUSDT",
+      "Side": "LONG",
+      "Entry": 3.04868,
+      "Stop": 2.699212668706238,
+      "Take": 3.747614662587524,
+      "Time": 1798795800000,
+      "Source": "Bitget fut"
     }
   ],
   "Day": {
-    "Signals": 30,
     "Date": "2027-01-01",
     "Results": [
       -1,
@@ -102,6 +110,7 @@
       2.0,
       -1,
       -1
-    ]
+    ],
+    "Signals": 31
   }
 }
