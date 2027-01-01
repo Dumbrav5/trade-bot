@@ -273,6 +273,22 @@ function Get-VolumeRatio($Candles, [int]$Period = 20) {
     return [Math]::Round([double]$Candles[$n - 1].Volume / $avg, 2)
 }
 
+function Get-VolumeRatioSeries($Candles, [int]$Period = 20) {
+    $n = $Candles.Length
+    $out = New-Object double[] $n
+    $sum = 0.0
+    for ($i = 0; $i -lt $n; $i++) {
+        if ($i -ge $Period) {
+            $avg = $sum / $Period
+            $out[$i] = if ($avg -gt 0) { [Math]::Round([double]$Candles[$i].Volume / $avg, 2) } else { 1.0 }
+            $sum -= [double]$Candles[$i - $Period].Volume
+        }
+        else { $out[$i] = 1.0 }
+        $sum += [double]$Candles[$i].Volume
+    }
+    , $out
+}
+
 function Get-Ema([double[]]$Values, [int]$Period) {
     $out = New-Object double[] $Values.Length
     $k = 2.0 / ($Period + 1)
@@ -329,7 +345,7 @@ function Get-Market([string]$Symbol, [int]$Count15) {
     $h4 = $null
     try { $h4 = Get-Candles $Symbol 'spot' '240' ([int]($Count15 / 16) + 600) }
     catch {
-        $h4 = Get-CandlesFrom 'Bitget' $Symbol 'linear' '240' ([int]($Count15 / 16) + 600)
+        $h4 = Get-Candles $Symbol 'linear' '240' ([int]($Count15 / 16) + 600)
     }
     if ($m15.Length -lt 250 -or $h1.Length -lt 250 -or $h4.Length -lt 250) { throw "Мало данных по $Symbol" }
 
@@ -371,5 +387,6 @@ function Get-Market([string]$Symbol, [int]$Count15) {
         Res     = Get-NearestLevel $m15 1
         Sup     = Get-NearestLevel $m15 -1
         VolRatio = Get-VolumeRatio $m15
+        VolRatioSeries = Get-VolumeRatioSeries $m15
     }
 }
