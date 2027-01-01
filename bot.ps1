@@ -391,7 +391,13 @@ function Find-Signals-Futures {
             }
 
             if ($config) {
-                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop`nТейк: $take`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита."
+                $rsiNow = [Math]::Round([double]$m.Rsi[$i])
+                $why = if ($side -eq 1) {
+                    "Тренды 1h и 4h — вверх (EMA50 выше EMA200). На 15m откат к EMA20: свеча закрылась выше неё и выше максимума предыдущей свечи. RSI $rsiNow (зона 45-65)."
+                } else {
+                    "Тренды 1h и 4h — вниз (EMA50 ниже EMA200). На 15m откат к EMA20: свеча закрылась ниже неё и ниже минимума предыдущей свечи. RSI $rsiNow (зона 35-55)."
+                }
+                $text = "$s фьючерс ($src): $name`nВход: $(Format-Price $c.Close)`nСтоп: $stop ($StopAtr ATR)`nТейк: $take ($RewardRisk R)`nПочему: $why`nСигнал актуален до $until (закрытие следующей 15-минутной свечи).$late`nРиск на сделку - не больше 1-2% депозита."
                 Send-Telegram $config.Token $text
             }
         }
