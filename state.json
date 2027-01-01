@@ -1,22 +1,22 @@
 {
   "Futures": {
-    "ENAUSDT": 1798721100000,
-    "VIRTUALUSDT": 1798771500000,
-    "ARBUSDT": 1798758000000,
-    "ADAUSDT": 1798763400000,
-    "POPCATUSDT": 1798696800000,
-    "LTCUSDT": 1798756200000,
+    "MAGMAUSDT": 1798776000000,
     "ZROUSDT": 1798753500000,
-    "SUIUSDT": 1798764300000,
+    "NEARUSDT": 1798694100000,
+    "POPCATUSDT": 1798696800000,
+    "ONDOUSDT": 1798777800000,
+    "DOGEUSDT": 1798758000000,
     "ZECUSDT": 1798771500000,
     "HYPEUSDT": 1798770600000,
+    "LTCUSDT": 1798756200000,
+    "ARBUSDT": 1798758000000,
+    "LINKUSDT": 1798758000000,
+    "SUIUSDT": 1798764300000,
+    "ENAUSDT": 1798721100000,
     "XRPUSDT": 1798776000000,
-    "NEARUSDT": 1798694100000,
-    "ONDOUSDT": 1798777800000,
+    "ADAUSDT": 1798763400000,
     "AVAXUSDT": 1798763400000,
-    "DOGEUSDT": 1798758000000,
-    "MAGMAUSDT": 1798776000000,
-    "LINKUSDT": 1798758000000
+    "VIRTUALUSDT": 1798771500000
   },
   "Binary": {},
   "Open": [
@@ -27,15 +27,6 @@
       "Stop": 0.5784319024190218,
       "Take": 0.5543361951619565,
       "Time": 1798753500000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "DOGEUSDT",
-      "Side": "SHORT",
-      "Entry": 0.04612,
-      "Stop": 0.046425186878661207,
-      "Take": 0.04550962624267759,
-      "Time": 1798758000000,
       "Source": "Bitget fut"
     },
     {
@@ -54,15 +45,6 @@
       "Stop": 0.09547669755209565,
       "Take": 0.09287660489580872,
       "Time": 1798758000000,
-      "Source": "Bitget fut"
-    },
-    {
-      "Symbol": "ADAUSDT",
-      "Side": "SHORT",
-      "Entry": 0.1241,
-      "Stop": 0.12503102461322668,
-      "Take": 0.12223795077354666,
-      "Time": 1798763400000,
       "Source": "Bitget fut"
     },
     {
@@ -102,15 +84,6 @@
       "Source": "Bitget fut"
     },
     {
-      "Symbol": "XRPUSDT",
-      "Side": "SHORT",
-      "Entry": 0.7404,
-      "Stop": 0.743221377322237,
-      "Take": 0.7347572453555258,
-      "Time": 1798776000000,
-      "Source": "Bitget fut"
-    },
-    {
       "Symbol": "MAGMAUSDT",
       "Side": "LONG",
       "Entry": 2.56728,
@@ -121,6 +94,8 @@
     }
   ],
   "Day": {
+    "Date": "2027-01-01",
+    "Signals": 28,
     "Results": [
       -1,
       2.0,
@@ -145,9 +120,10 @@
       -1,
       2.0,
       -1,
+      -1,
+      -1,
+      -1,
       -1
-    ],
-    "Date": "2027-01-01",
-    "Signals": 28
+    ]
   }
 }
