@@ -1,4 +1,4 @@
-name: Trade bot signals
+﻿name: Trade bot signals
 
 on:
   schedule:
@@ -33,7 +33,7 @@ jobs:
           $pre = Join-Path $env:RUNNER_TEMP 'state-pre.json'
           if (Test-Path 'state.json') { Copy-Item 'state.json' $pre }
           $params = @{
-            Symbols  = 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,INJUSDT,AAVEUSDT,NEARUSDT,ZROUSDT,ZECUSDT,HYPEUSDT,ENAUSDT,SUIUSDT,ADAUSDT,ONDOUSDT,LINKUSDT,LTCUSDT,ARBUSDT,AVAXUSDT,MAGMAUSDT,PENGUUSDT,WIFUSDT,VIRTUALUSDT,POPCATUSDT'
+            Symbols  = 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,INJUSDT,AAVEUSDT,NEARUSDT,ZROUSDT,ZECUSDT,HYPEUSDT,ENAUSDT,SUIUSDT,ADAUSDT,ONDOUSDT,LINKUSDT,LTCUSDT,ARBUSDT,AVAXUSDT,MAGMAUSDT,PENGUUSDT,WIFUSDT,VIRTUALUSDT,POPCATUSDT,BANUSDT'
             Mode     = 'Both'
             Exchange = 'Auto'
             Once     = $true
