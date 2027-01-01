@@ -303,7 +303,7 @@ function Send-DailySummary {
     $today = [DateTimeOffset]::UtcNow.ToLocalTime().ToString('yyyy-MM-dd')
     if ($lastSummary -eq $today) { return }
     $dates = @($cohorts.Keys | Where-Object { $_ -lt $today } | Sort-Object)
-    if ($dates.Count -eq 0) { $lastSummary = $today; return }
+    if ($dates.Count -eq 0) { $script:lastSummary = $today; return }
     $d = $dates[-1]
     $c = $cohorts[$d]
     if ($config) {
@@ -318,7 +318,7 @@ function Send-DailySummary {
         Send-Telegram $config.Token $text
         Write-Host "Сводка за $d отправлена: сигналов $($c.Signals), закрыто $($res.Count), итог $([Math]::Round($sum, 2)) R"
     }
-    $lastSummary = $today
+    $script:lastSummary = $today
 }
 
 function Get-Markets-Parallel {
